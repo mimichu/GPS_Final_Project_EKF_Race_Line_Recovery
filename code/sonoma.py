@@ -33,7 +33,7 @@ N_SEEDS = 30
 SIG_SPD, SIG_CRS = 0.3, np.deg2rad(2.0)          # assumed receiver speed / course noise
 SCALES = (0.05, 0.1, 0.2, 0.4, 0.71)   # candidates for sigma_pos = scale * reported accuracy
 LAGS = (None, 0.0, 0.2, 0.4, 0.6)      # candidate speed/course latency [s]; None = position only
-COL = {"G": "#888888", "K": "#9b59b6", "K+RTS": "#00b894"}
+COL = {"G": "#9a9a9a", "K": "#a98fc2", "K+RTS": "#e7bf5c"}
 
 
 def load_session(path=None):
@@ -211,8 +211,8 @@ def main():
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    plt.rcParams.update({"font.size": 15, "axes.titlesize": 16, "axes.labelsize": 15, "legend.fontsize": 12,
-                         "figure.facecolor": "white", "axes.facecolor": "white", "savefig.dpi": 200})
+    from plotstyle import setup, shadow_bar
+    setup()
     os.makedirs(OUT, exist_ok=True); os.makedirs(FIGS, exist_ok=True)
     F, rc, info = load_session()
     t, idx = grid(F)
@@ -356,19 +356,21 @@ def main():
     fig.tight_layout(); fig.savefig(f"{FIGS}/fig_sonoma_holdout_corner.png"); plt.close(fig)
 
     fig, axs = plt.subplots(1, 2, figsize=(12, 5), sharey=True)
+    ymax = 1.15 * max(res["holdout"][pl]["K"]["rmse_tot"] for pl in ("corner", "random"))
     for ax, pl in zip(axs, ("corner", "random")):
         r = res["holdout"][pl]
         x = np.arange(3); wd = 0.26
+        ax.set_ylim(0, ymax); ax.set_xlim(-0.55, 2.55)
         for i, k in enumerate(COL):
             vals = [r[k]["rmse_tot"], r[k]["rmse_cross"], r[k]["rmse_along"]]
-            ax.bar(x + (i - 1) * wd, vals, wd, color=COL[k], label=k)
+            shadow_bar(ax, x + (i - 1) * wd, vals, wd, COL[k], label=k)
             for xi, v in zip(x + (i - 1) * wd, vals):
-                ax.text(xi, v + 0.15, f"{v:.1f}", ha="center", fontsize=11)
-        ax.axhline(res["leave_one_out"]["K+RTS"]["tot"], color="k", ls=":", lw=1.5)
-        ax.text(-0.35, res["leave_one_out"]["K+RTS"]["tot"] + 0.6, f"single-fix floor {res['leave_one_out']['K+RTS']['tot']:.1f} m", ha="left", fontsize=11)
+                ax.text(xi, v + 0.012 * ymax, f"{v:.1f}", ha="center", va="bottom", fontsize=11)
+        ax.axhline(res["leave_one_out"]["K+RTS"]["tot"], color="k", ls=":", lw=1.5, zorder=6,
+                   label=f"single-fix floor {res['leave_one_out']['K+RTS']['tot']:.1f} m")
         ax.set_xticks(x); ax.set_xticklabels(["total", "cross-track", "along-track"])
-        ax.set_title(f"{pl} windows (2-4 s)"); ax.grid(axis="y", alpha=0.3)
-    axs[0].set_ylabel("RMSE to withheld fixes [m]"); axs[0].legend()
+        ax.set_title(f"{pl} windows (2-4 s)"); ax.grid(axis="x", visible=False)
+    axs[0].set_ylabel("RMSE to withheld fixes [m]"); axs[1].legend(loc="upper right")
     fig.suptitle(f"Sonoma hold-out, laps 3-7, {N_SEEDS} seeds", fontsize=17)
     fig.tight_layout(); fig.savefig(f"{FIGS}/fig_sonoma_holdout_bars.png"); plt.close(fig)
 

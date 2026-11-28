@@ -12,9 +12,8 @@ RF = os.environ.get("RESULTS_FULL_DIR", os.path.join(HERE, "..", "results_full")
 RS = os.environ.get("RESULTS_SONOMA_DIR", os.path.join(HERE, "..", "results_sonoma"))
 FIGS = os.environ.get("FIGS_DIR", os.path.join(HERE, "..", "figs"))
 REP = os.path.join(HERE, "..", "report")
-COL = {"G": "#888888", "K": "#9b59b6", "K+RTS": "#8e44ad", "A": "#257de0", "A+RTS": "#1a5aa6", "B": "#f47230", "C": "#00b894"}
-plt.rcParams.update({"font.size": 15, "axes.titlesize": 16, "axes.labelsize": 15, "legend.fontsize": 12,
-                     "figure.facecolor": "white", "axes.facecolor": "white", "savefig.dpi": 200})
+from plotstyle import PAL as COL, setup, shadow_bar, legend_patches
+setup()
 
 
 def load(name):
@@ -34,30 +33,32 @@ def main():
     # ---- Fig 1: per-run outage RMSE (nominal), held-out runs + dev run marked
     fig, ax = plt.subplots(figsize=(14, 5.5))
     x = np.arange(len(runs)); w = 0.15
+    ax.set_ylim(0, 4.2); ax.set_xlim(-0.6, len(runs) - 0.4)
     for i, k in enumerate(["K+RTS", "A", "A+RTS", "B", "C"]):
         v = [nom["per_run"][r][k]["rmse_tot_out"] for r in runs]
-        ax.bar(x + (i - 2) * w, v, w, color=COL[k], label=k)
+        shadow_bar(ax, x + (i - 2) * w, v, w, COL[k], label=k)
     ax.set_xticks(x); ax.set_xticklabels([r + ("*" if r == dev else "") for r in runs], rotation=60, ha="right", fontsize=11)
-    ax.set_ylabel("outage RMSE (s, e) [m]"); ax.set_ylim(0, 4.2)
+    ax.set_ylabel("outage RMSE (s, e) [m]")
     ax.set_title(f"Every Thunderhill run (nominal degradation, {nom['n_seeds']} seeds per run); * = development run")
-    ax.legend(ncol=5, loc="upper left"); ax.grid(axis="y", alpha=0.3)
+    ax.legend(handles=legend_patches(["K+RTS", "A", "A+RTS", "B", "C"]), ncol=5, loc="upper left"); ax.grid(axis="x", visible=False)
     gm = np.mean([nom["per_run"][r]["G"]["rmse_tot_out"] for r in runs])
     ax.text(0.99, 0.95, f"GNSS interpolation (G): {gm:.1f} m mean, off scale", transform=ax.transAxes, ha="right", va="top", fontsize=12, color=COL["G"])
     fig.tight_layout(); fig.savefig(f"{FIGS}/fig_full_per_run.png"); plt.close(fig)
 
     # ---- Fig 2: pooled held-out means across the three configurations
-    cfgs = [("nominal", "5 Hz, corner outages"), ("random_placement", "5 Hz, random outages"), ("rate_1hz", "1 Hz, corner outages")]
+    cfgs = [("nominal", "5 Hz\ncorner outages"), ("random_placement", "5 Hz\nrandom outages"), ("rate_1hz", "1 Hz\ncorner outages")]
     fig, axs = plt.subplots(1, 2, figsize=(14, 5.5))
     for ax, met, lab, lim in ((axs[0], "rmse_tot_out", "outage RMSE (s, e) [m]", 4.5), (axs[1], "apex_e_mae", "apex lateral-offset MAE [m]", 2.6)):
         x = np.arange(len(cfgs)); w = 0.14
+        ax.set_ylim(0, lim); ax.set_xlim(-0.5, len(cfgs) - 0.5)
         for i, k in enumerate(["K+RTS", "A", "A+RTS", "B", "C"]):
             m = [S[c]["pooled_heldout"][k][met]["mean"] for c, _ in cfgs]
-            s = [S[c]["pooled_heldout"][k][met]["std"] for c, _ in cfgs]
-            ax.bar(x + (i - 2) * w, m, w, yerr=s, capsize=3, color=COL[k], label=k, error_kw=dict(lw=1))
+            sd = [S[c]["pooled_heldout"][k][met]["std"] for c, _ in cfgs]
+            shadow_bar(ax, x + (i - 2) * w, m, w, COL[k], label=k, yerr=sd)
         for xi, (c, _) in zip(x, cfgs):
-            ax.text(xi, lim * 0.98, f"G: {S[c]['pooled_heldout']['G'][met]['mean']:.1f} m", ha="center", va="top", fontsize=11, color=COL["G"])
-        ax.set_xticks(x); ax.set_xticklabels([l for _, l in cfgs], fontsize=12); ax.set_ylabel(lab); ax.set_ylim(0, lim); ax.grid(axis="y", alpha=0.3)
-    axs[0].legend(ncol=3, loc="upper left", bbox_to_anchor=(0, 0.9))
+            ax.text(xi, lim * 0.98, f"G: {S[c]['pooled_heldout']['G'][met]['mean']:.1f} m", ha="center", va="top", fontsize=11, color="#666666")
+        ax.set_xticks(x); ax.set_xticklabels([l for _, l in cfgs], fontsize=12); ax.set_ylabel(lab); ax.grid(axis="x", visible=False)
+    axs[0].legend(handles=legend_patches(["K+RTS", "A", "A+RTS", "B", "C"]), ncol=3, loc="upper left", bbox_to_anchor=(0, 0.9))
     fig.suptitle(f"{len(held)} held-out Thunderhill runs: mean ± std of per-run means", fontsize=17)
     fig.tight_layout(); fig.savefig(f"{FIGS}/fig_full_pooled.png"); plt.close(fig)
 
