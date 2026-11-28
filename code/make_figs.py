@@ -171,22 +171,24 @@ def fig_ablation():
 
 
 def fig_track(seed=0):
+    """Track map drawn landscape: North on the x-axis, East on the y-axis (the circuit is
+    elongated north-south, so this fits a full-width figure)."""
     D = degrade.degrade(T, R.S, R.WINS, seed)
-    fig, ax = plt.subplots(figsize=(6.2, 8.5))
-    ax.plot(T["pE"], T["pN"], color="#b0b0b0", lw=2, label="RTK reference path")
+    fig, ax = plt.subplots(figsize=(13, 5.2))
+    ax.plot(T["pN"], T["pE"], color="#b0b0b0", lw=2, label="RTK reference path")
     mo = degrade.in_intervals(t, D["outages"])
-    ax.scatter(T["pE"][mo], T["pN"][mo], s=6, color="#d03b3b", label=f"GNSS outages, seed {seed}", zorder=3)
+    ax.scatter(T["pN"][mo], T["pE"][mo], s=6, color="#d03b3b", label=f"GNSS outages, seed {seed}", zorder=3)
     ref = R.EV.ref
     for j, (w, sa) in enumerate(zip(R.WINS, R.EV.apex_s)):
         i = int(sa / ref.ds)
-        ax.plot(*ref.c[i], marker="^", color="#1a1a1a", ms=8, zorder=4, label="corner apex" if j == 0 else None)
-        ax.annotate(str(j + 1), ref.c[i], xytext=(7, 4), textcoords="offset points", fontsize=12)
+        ax.plot(ref.c[i, 1], ref.c[i, 0], marker="^", color="#1a1a1a", ms=8, zorder=4, label="corner apex" if j == 0 else None)
+        ax.annotate(str(j + 1), (ref.c[i, 1], ref.c[i, 0]), xytext=(5, 6), textcoords="offset points", fontsize=12)
     for j, sb in enumerate(R.EV.sectors):
         i = min(int(sb / ref.ds), len(ref.s) - 1)
-        ax.plot(*ref.c[i], marker="s", color="#257de0", ms=9, zorder=4, label="sector boundary" if j == 0 else None)
-    ax.plot(T["pE"][0], T["pN"][0], "o", color="#008a17", ms=10, label="start")
-    ax.set_aspect("equal"); ax.set_xlabel("East [m]"); ax.set_ylabel("North [m]")
-    ax.legend(loc="lower left", fontsize=10, framealpha=0.95)
+        ax.plot(ref.c[i, 1], ref.c[i, 0], marker="s", color="#257de0", ms=9, zorder=4, label="sector boundary" if j == 0 else None)
+    ax.plot(T["pN"][0], T["pE"][0], "o", color="#008a17", ms=10, label="start")
+    ax.set_aspect("equal"); ax.set_xlabel("North [m]"); ax.set_ylabel("East [m]")
+    ax.legend(loc="best", fontsize=10, framealpha=0.95, ncol=2)
     fig.savefig(f"{OUT}/fig_track_map.png"); plt.close(fig)
 
 
