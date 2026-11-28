@@ -6,8 +6,9 @@ import data, degrade, filters, metrics
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # default: AA272/project/purl_dataset/ next to AA272/project/racing_line/code/
-CSV = os.environ.get("THUNDERHILL_CSV", os.path.join(
-      HERE, "..", "..", "purl_dataset", "VehicleDynamicsDataset_Nov2023_2023-11.csv"))
+_CANDIDATES = [os.path.join(HERE, "..", "..", "purl_dataset", d, "VehicleDynamicsDataset_Nov2023_2023-11.csv")
+               for d in ("purl_Nov2023", "")]
+CSV = os.environ.get("THUNDERHILL_CSV", next((c for c in _CANDIDATES if os.path.exists(c)), _CANDIDATES[0]))
 OUT = os.environ.get("RESULTS_DIR", os.path.join(HERE, "..", "results"))
 T, S, raw = data.load(CSV)
 VEH = data.identify_vehicle(T, S)

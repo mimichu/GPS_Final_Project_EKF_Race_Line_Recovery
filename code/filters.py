@@ -1,5 +1,5 @@
-"""Estimators A (8-state GNSS/INS EKF), B (15-state dynamic bicycle EKF), C (B + extended RTS)
-and the GNSS-only interpolation reference.  Written from scratch with numpy."""
+"""Estimators A (8-state GNSS/INS EKF), B (15-state dynamic bicycle EKF), C (B + extended RTS),
+K (6-state GNSS-only constant-acceleration KF, the phone-only model) and the GNSS interpolation reference.  Written from scratch with numpy."""
 import numpy as np
 from data import DT
 
@@ -9,12 +9,12 @@ SIG_AY = 2.90          # HF noise of logged a_y at 100 Hz [m/s^2] (vibration, ~0
 SIG_WZ = 0.0075        # HF noise of logged yaw rate at 100 Hz [rad/s]
 
 
-def _init_from_gnss(gn, t, t_init):
+def _init_from_gnss(gn, t, t_init, dt=DT):
     """Initial position / course / speed from GNSS fixes in the second before t_init."""
-    sel = (gn["t"] <= t_init) & (gn["t"] >= t_init - 1.0)
+    sel = (gn["t"] <= t_init + 1e-6) & (gn["t"] >= t_init - 1.0 - 1e-6)
     tt, zz = gn["t"][sel], gn["z"][sel]
     v = (zz[-1] - zz[0]) / (tt[-1] - tt[0])
-    k0 = int(round((tt[-1] - t[0]) / DT))
+    k0 = int(round((tt[-1] - t[0]) / dt))
     return k0, zz[-1].copy(), v
 
 
@@ -266,6 +266,86 @@ def ekf_B(t, S, gn, p, veh, t_init=8.0, drift_states=True, store=False, tune=Non
     return out
 
 
+# ---------------------------------------------------------------- GNSS-only filter K
+# x = [pE, pN, vE, vN, aE, aN]: linear constant-acceleration Kalman filter (white jerk).
+# No IMU, steering or wheel speed: the only inputs are receiver position and, if present,
+# receiver speed and course (combined into a velocity-vector measurement).  This is the
+# model that can run on a phone-only log (the Sonoma session); on Thunderhill it is scored
+# against truth next to A, B and C.  (A CTRA EKF was tried first and diverged after
+# outages at 1 Hz, so the linear model is used.)
+K_TUNE = dict(q_j=8.0)   # jerk noise density [m/s^3 / sqrt(Hz)] per axis
+
+
+def ekf_K(t, gn, p, t_init=8.0, store=False, tune=None):
+    """gn: t, z (N,2), idx (index into t), optional spd, crs [rad, CCW from East],
+    sig_pos (per-fix 1-sigma per axis), v_lag (latency of the reported speed/course [s]).  p: sigma_gm, sigma_w (used if gn has no sig_pos),
+    sigma_spd, sigma_crs."""
+    tn = dict(K_TUNE); tn.update(tune or {})
+    dt = float(t[1] - t[0])
+    k0, p0, v0 = _init_from_gnss(gn, t, t_init, dt)
+    x = np.zeros(6)
+    x[0:2], x[2:4] = p0, v0
+    P = np.diag([3.0, 3.0, 3.0, 3.0, 5.0, 5.0]) ** 2
+    F = np.eye(6)
+    F[0, 2] = F[1, 3] = F[2, 4] = F[3, 5] = dt
+    F[0, 4] = F[1, 5] = 0.5 * dt ** 2
+    g = np.array([dt ** 3 / 6, dt ** 2 / 2, dt])           # white-jerk discretisation
+    Q1 = tn["q_j"] ** 2 * dt * np.outer(g, g) / dt ** 2
+    Q = np.zeros((6, 6))
+    for ax in (0, 1):
+        ii = [ax, 2 + ax, 4 + ax]
+        Q[np.ix_(ii, ii)] = Q1
+    sig0 = np.sqrt(p.get("sigma_gm", 0) ** 2 + p.get("sigma_w", 0) ** 2)
+    N = len(t)
+    gi = {int(i): j for j, i in enumerate(gn["idx"])}
+    has_v = "spd" in gn and "crs" in gn
+    Hp = np.zeros((2, 6)); Hp[0, 0] = Hp[1, 1] = 1
+    Hv = np.zeros((4, 6)); Hv[0, 0] = Hv[1, 1] = Hv[2, 2] = Hv[3, 3] = 1
+    Hv[2, 4] = Hv[3, 5] = -float(gn.get("v_lag", 0.0))   # reported velocity = v(t - lag) = v - a*lag
+    xs = np.full((N, 6), np.nan); Pd = np.full((N, 6), np.nan); P2 = np.full((N, 2, 2), np.nan)
+    st = None
+    if store:
+        st = {k: np.zeros((N - k0, 6) if k.startswith("x") else (N - k0, 6, 6))
+              for k in ("xf", "xp", "Pf", "Pp", "F")}
+    nis = []
+    for k in range(k0, N):
+        if k > k0:
+            x = F @ x
+            P = F @ P @ F.T + Q
+            if store:
+                st["F"][k - k0 - 1] = F
+        if store:
+            st["xp"][k - k0], st["Pp"][k - k0] = x, P
+        if k in gi and k > k0:
+            j = gi[k]
+            sp = gn["sig_pos"][j] if "sig_pos" in gn else sig0
+            if has_v and np.isfinite(gn["spd"][j]) and np.isfinite(gn["crs"][j]) and gn["spd"][j] > 3.0:
+                c, s = np.cos(gn["crs"][j]), np.sin(gn["crs"][j])
+                Rot = np.array([[c, -s], [s, c]])
+                Rv = Rot @ np.diag([p["sigma_spd"] ** 2, (gn["spd"][j] * p["sigma_crs"]) ** 2]) @ Rot.T
+                H, R = Hv, np.zeros((4, 4))
+                R[0, 0] = R[1, 1] = sp ** 2
+                R[2:, 2:] = Rv
+                zz = np.r_[gn["z"][j], gn["spd"][j] * c, gn["spd"][j] * s]
+            else:
+                H, R, zz = Hp, np.eye(2) * sp ** 2, gn["z"][j]
+            y = zz - H @ x
+            Sm = H @ P @ H.T + R
+            nis.append(float(y[:2] @ np.linalg.solve(Sm[:2, :2], y[:2])))   # position NIS (2 dof)
+            Kg = np.linalg.solve(Sm, H @ P).T
+            x = x + Kg @ y
+            P = _joseph(P, Kg, H, R)
+        if store:
+            st["xf"][k - k0], st["Pf"][k - k0] = x, P
+        xs[k], Pd[k] = x, np.diag(P)
+        P2[k] = P[0:2, 0:2]
+    out = dict(P2=P2, pE=xs[:, 0], pN=xs[:, 1], speed=np.hypot(xs[:, 2], xs[:, 3]),
+               psi=np.arctan2(xs[:, 3], xs[:, 2]), x=xs, Pdiag=Pd, k0=k0, nis=np.array(nis))
+    if store:
+        out["store"] = st
+    return out
+
+
 def smooth(t, fwd, kind="B"):
     xs, Ps = rts(fwd["store"])
     k0 = fwd["k0"]
@@ -276,6 +356,9 @@ def smooth(t, fwd, kind="B"):
     Pd[k0:] = np.einsum("kii->ki", Ps)
     P2 = np.full((N, 2, 2), np.nan)
     P2[k0:] = Ps[:, 0:2, 0:2]
+    if kind == "K":
+        return dict(pE=X[:, 0], pN=X[:, 1], speed=np.hypot(X[:, 2], X[:, 3]),
+                    psi=np.arctan2(X[:, 3], X[:, 2]), x=X, Pdiag=Pd, P2=P2, k0=k0)
     if kind == "B":
         spd = np.hypot(X[:, IVX], X[:, IVY])
         return dict(pE=X[:, IPE], pN=X[:, IPN], speed=spd, psi=X[:, IPSI], x=X, Pdiag=Pd, P2=P2, k0=k0)
@@ -288,9 +371,10 @@ def gnss_interp(t, gn, t_init=8.0):
     pE = np.interp(t, gn["t"], gn["z"][:, 0])
     pN = np.interp(t, gn["t"], gn["z"][:, 1])
     # speed: central difference over +/- 0.5 s of the interpolated track
-    h = int(0.5 / DT)
+    dt = float(t[1] - t[0])
+    h = int(round(0.5 / dt))
     spd = np.full_like(t, np.nan)
-    spd[h:-h] = np.hypot(pE[2 * h:] - pE[:-2 * h], pN[2 * h:] - pN[:-2 * h]) / (2 * h * DT)
-    k0 = int(round((t_init - t[0]) / DT))
+    spd[h:-h] = np.hypot(pE[2 * h:] - pE[:-2 * h], pN[2 * h:] - pN[:-2 * h]) / (2 * h * dt)
+    k0 = int(round((t_init - t[0]) / dt))
     pE[:k0] = np.nan; pN[:k0] = np.nan
     return dict(pE=pE, pN=pN, speed=spd, k0=k0)

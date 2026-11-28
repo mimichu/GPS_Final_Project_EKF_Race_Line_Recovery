@@ -16,6 +16,8 @@ NOMINAL = dict(
     b_steer=np.deg2rad(0.5), n_steer=np.deg2rad(0.1),
     n_wheel=0.005,      # wheel speed relative noise
     imu_bias=True,
+    sigma_spd=0.2,      # receiver speed noise [m/s]      (used by the GNSS-only filter K only)
+    sigma_crs=np.deg2rad(1.0),  # receiver course noise [rad] (used by K only)
 )
 
 
@@ -104,5 +106,11 @@ def degrade(T, S, wins, seed, p=None, t_start=7.5):
         wr=S["wr"] * (1 + rng.normal(0, p["n_wheel"], len(t))),
     )
     gnss = dict(t=tk[keep], z=z[keep], idx=kidx[keep], all_t=tk, all_z=z, all_eps=eps)
+    # --- receiver speed and course over ground (Doppler-derived on a phone). Only the GNSS-only
+    # filter K uses them. Drawn last so the random stream of everything above is unchanged.
+    spd = np.interp(tk - p["latency"], t, T["speed"]) + rng.normal(0, p["sigma_spd"], n)
+    crs = (np.interp(tk - p["latency"], t, np.unwrap(np.arctan2(T["vN"], T["vE"])))
+           + rng.normal(0, p["sigma_crs"], n))
+    gnss.update(spd=spd[keep], crs=crs[keep])
     return dict(gnss=gnss, S=Sd, outages=outages, durations=D, params=p,
                 biases=dict(bax=bax, bay=bay, bg=bg, bd=bd))

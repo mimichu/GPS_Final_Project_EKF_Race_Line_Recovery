@@ -1,0 +1,402 @@
+{
+ "dev_run": "Nov-00",
+ "vehicle": {
+  "lf": 1.05,
+  "lr": 1.5799999999999998,
+  "kz": 2.0,
+  "cf": 28.041032778508324,
+  "cr": 29.68348349048175,
+  "ay_rmse": 3.0734942716594147,
+  "ay_std": 5.663601627970094,
+  "rdot_rmse": 0.15784117903778838,
+  "rdot_std": 0.17584453962208801,
+  "unconstrained_ay_only": {
+   "cf": 100.34240820039635,
+   "cr": -13.820156754976821
+  },
+  "Rw_fit": 0.3193112561577313,
+  "beta_max": 0.059587597391866046
+ },
+ "duplicates_skipped": [],
+ "runs": {
+  "Nov-00": {
+   "file": "purl_Nov2023/VehicleDynamicsDataset_Nov2023_2023-11.csv",
+   "duration_s": 111.5111222,
+   "length_m": 2452.757305234466,
+   "v_max": 30.352628237447526,
+   "t_init": 9.0,
+   "t_eval0": 13.0,
+   "n_corners": 12,
+   "n_corners_before_trim": 12,
+   "peak_g": 1.036147524994127,
+   "corner_time_frac": 0.2508713264352217,
+   "own_fit": {
+    "cf": 28.041032778508324,
+    "cr": 29.68348349048175,
+    "Rw": 0.3193112561577313
+   },
+   "used": true
+  },
+  "Nov-01": {
+   "file": "purl_Nov2023/VehicleDynamicsDataset_Nov2023_2023-11_1.csv",
+   "duration_s": 107.221081,
+   "length_m": 2439.425850897646,
+   "v_max": 32.131467841656,
+   "t_init": 7.0,
+   "t_eval0": 11.0,
+   "n_corners": 13,
+   "n_corners_before_trim": 13,
+   "peak_g": 1.147707877398513,
+   "corner_time_frac": 0.2980528716351606,
+   "own_fit": {
+    "cf": 7.802277146730724,
+    "cr": 10.054112324925235,
+    "Rw": 0.3196908225775051
+   },
+   "used": true
+  },
+  "Nov-02": {
+   "file": "purl_Nov2023/VehicleDynamicsDataset_Nov2023_2023-11_2.csv",
+   "duration_s": 106.4210219,
+   "length_m": 2482.3307745817474,
+   "v_max": 32.0775792944357,
+   "t_init": 7.0,
+   "t_eval0": 11.0,
+   "n_corners": 12,
+   "n_corners_before_trim": 12,
+   "peak_g": 1.1540665201055695,
+   "corner_time_frac": 0.3381158583268443,
+   "own_fit": {
+    "cf": 8.508803903365987,
+    "cr": 10.398726034139372,
+    "Rw": 0.3197208662539441
+   },
+   "used": true
+  },
+  "Nov-03": {
+   "file": "purl_Nov2023/VehicleDynamicsDataset_Nov2023_2023-11_3.csv",
+   "duration_s": 110.3112464,
+   "length_m": 2538.555918087145,
+   "v_max": 31.991562082979048,
+   "t_init": 8.0,
+   "t_eval0": 12.0,
+   "n_corners": 12,
+   "n_corners_before_trim": 12,
+   "peak_g": 1.1786120865078056,
+   "corner_time_frac": 0.336875656338628,
+   "own_fit": {
+    "cf": 8.649754844462173,
+    "cr": 10.580482276793022,
+    "Rw": 0.32009182138834624
+   },
+   "used": true
+  },
+  "Nov-04": {
+   "file": "purl_Nov2023/VehicleDynamicsDataset_Nov2023_2023-11_4.csv",
+   "duration_s": 111.1911707,
+   "length_m": 2534.233821712729,
+   "v_max": 32.09730374826104,
+   "t_init": 10.0,
+   "t_eval0": 14.0,
+   "n_corners": 13,
+   "n_corners_before_trim": 13,
+   "peak_g": 1.1170008277488201,
+   "corner_time_frac": 0.3417853580110226,
+   "own_fit": {
+    "cf": 11.291985786035482,
+    "cr": 13.13429118499167,
+    "Rw": 0.31978666487509383
+   },
+   "used": true
+  },
+  "Nov-05": {
+   "file": "purl_Nov2023/VehicleDynamicsDataset_Nov2023_2023-11_5.csv",
+   "duration_s": 63.2606859,
+   "length_m": 1200.1050955296462,
+   "v_max": 31.96153729328332,
+   "t_init": 15.0,
+   "t_eval0": 19.0,
+   "n_corners": 5,
+   "n_corners_before_trim": 5,
+   "peak_g": 1.0991842623672163,
+   "corner_time_frac": 0.40245823910298856,
+   "own_fit": {
+    "cf": 4.550813698961149,
+    "cr": 6.279527286230168,
+    "Rw": 0.32015404741815756
+   },
+   "used": true
+  },
+  "Nov-06": {
+   "file": "purl_Nov2023/VehicleDynamicsDataset_Nov2023_2023-11_6.csv",
+   "duration_s": 135.01133969999998,
+   "length_m": 2699.0566831913106,
+   "v_max": 32.23791200612249,
+   "t_init": 25.0,
+   "t_eval0": 29.0,
+   "n_corners": 11,
+   "n_corners_before_trim": 11,
+   "peak_g": 1.1385578973214396,
+   "corner_time_frac": 0.3100494577628785,
+   "own_fit": {
+    "cf": 24.99522732845582,
+    "cr": 30.6912473109507,
+    "Rw": 0.3187168931470987
+   },
+   "used": true
+  },
+  "Nov-07": {
+   "file": "purl_Nov2023/VehicleDynamicsDataset_Nov2023_2023-11_7.csv",
+   "duration_s": 125.0115232,
+   "length_m": 2645.092370441774,
+   "v_max": 32.20726667051408,
+   "t_init": 10.0,
+   "t_eval0": 14.0,
+   "n_corners": 12,
+   "n_corners_before_trim": 12,
+   "peak_g": 1.1120058711152134,
+   "corner_time_frac": 0.28915007737776155,
+   "own_fit": {
+    "cf": 24.323034989319403,
+    "cr": 29.19094364967246,
+    "Rw": 0.3184251354078924
+   },
+   "used": true
+  },
+  "Nov-08": {
+   "file": "purl_Nov2023/VehicleDynamicsDataset_Nov2023_2023-11_8.csv",
+   "duration_s": 111.01134520000001,
+   "length_m": 2545.770467533361,
+   "v_max": 32.204522661268115,
+   "t_init": 8.0,
+   "t_eval0": 12.0,
+   "n_corners": 12,
+   "n_corners_before_trim": 12,
+   "peak_g": 1.0918244173270386,
+   "corner_time_frac": 0.32368982244667766,
+   "own_fit": {
+    "cf": 23.18672732680573,
+    "cr": 28.643871245525396,
+    "Rw": 0.3185519607089132
+   },
+   "used": true
+  },
+  "Nov-09": {
+   "file": "purl_Nov2023/VehicleDynamicsDataset_Nov2023_2023-11_9.csv",
+   "duration_s": 144.5118267,
+   "length_m": 2632.687291482728,
+   "v_max": 32.21260158604587,
+   "t_init": 31.0,
+   "t_eval0": 35.0,
+   "n_corners": 12,
+   "n_corners_before_trim": 12,
+   "peak_g": 1.1249711107335478,
+   "corner_time_frac": 0.2973102215361864,
+   "own_fit": {
+    "cf": 26.104121420330312,
+    "cr": 31.55942844275481,
+    "Rw": 0.31836394175925886
+   },
+   "used": true
+  },
+  "Nov-10": {
+   "file": "purl_Nov2023/VehicleDynamicsDataset_Nov2023_2023-11_10.csv",
+   "duration_s": 99.79082820000008,
+   "length_m": 2017.3628315364683,
+   "v_max": 31.927322529671684,
+   "t_init": 2.0,
+   "t_eval0": 6.0,
+   "n_corners": 9,
+   "n_corners_before_trim": 9,
+   "peak_g": 1.0643270019621296,
+   "corner_time_frac": 0.19126698942963458,
+   "own_fit": {
+    "cf": 28.930018872095598,
+    "cr": 33.36536168004782,
+    "Rw": 0.31768013497847536
+   },
+   "used": true
+  },
+  "Nov-11": {
+   "file": "purl_Nov2023/VehicleDynamicsDataset_Nov2023_2023-11_11.csv",
+   "duration_s": 117.5215843,
+   "length_m": 2646.3638768223714,
+   "v_max": 32.15882229497373,
+   "t_init": 12.0,
+   "t_eval0": 16.0,
+   "n_corners": 11,
+   "n_corners_before_trim": 11,
+   "peak_g": 1.145603237304407,
+   "corner_time_frac": 0.3287365989789986,
+   "own_fit": {
+    "cf": 26.27214252729421,
+    "cr": 30.517516642140205,
+    "Rw": 0.31881904126382926
+   },
+   "used": true
+  },
+  "Oct-00": {
+   "file": "purl_Oct2023/VehicleDynamicsDataset_Oct2023_2023-10.csv",
+   "duration_s": 114.32142160000001,
+   "length_m": 2566.400821109989,
+   "v_max": 32.049521135513395,
+   "t_init": 2.0,
+   "t_eval0": 6.0,
+   "n_corners": 12,
+   "n_corners_before_trim": 12,
+   "peak_g": 1.088965908937826,
+   "corner_time_frac": 0.26932694865763807,
+   "own_fit": {
+    "cf": 24.193783788055313,
+    "cr": 28.270796198488675,
+    "Rw": 0.31912638262276305
+   },
+   "used": true
+  },
+  "Oct-01": {
+   "file": "purl_Oct2023/VehicleDynamicsDataset_Oct2023_2023-10_1.csv",
+   "duration_s": 115.7715799,
+   "length_m": 2626.4156061892736,
+   "v_max": 32.00235136144395,
+   "t_init": 2.0,
+   "t_eval0": 6.0,
+   "n_corners": 10,
+   "n_corners_before_trim": 10,
+   "peak_g": 1.0929453210506832,
+   "corner_time_frac": 0.2498720644682069,
+   "own_fit": {
+    "cf": 23.782272678638197,
+    "cr": 27.680213334572624,
+    "Rw": 0.31939589560923093
+   },
+   "used": true
+  },
+  "Oct-04": {
+   "file": "purl_Oct2023/VehicleDynamicsDataset_Oct2023_2023-10_4.csv",
+   "duration_s": 116.7115366,
+   "length_m": 2494.7953571477474,
+   "v_max": 32.104411329583776,
+   "t_init": 15.0,
+   "t_eval0": 19.0,
+   "n_corners": 12,
+   "n_corners_before_trim": 12,
+   "peak_g": 1.1237912314975589,
+   "corner_time_frac": 0.31924464759986976,
+   "own_fit": {
+    "cf": 20.465432988779586,
+    "cr": 23.771637813986136,
+    "Rw": 0.31923162569273666
+   },
+   "used": true
+  },
+  "Oct-05": {
+   "file": "purl_Oct2023/VehicleDynamicsDataset_Oct2023_2023-10_5.csv",
+   "duration_s": 232.4122925,
+   "length_m": 5000.656061936088,
+   "v_max": 32.014650162174,
+   "t_init": 8.0,
+   "t_eval0": 12.0,
+   "n_corners": 14,
+   "n_corners_before_trim": 14,
+   "peak_g": 1.0926051329170987,
+   "corner_time_frac": 0.18238309860008625,
+   "own_fit": {
+    "cf": 31.14352171498365,
+    "cr": 28.99056503020127,
+    "Rw": 0.3207590386945771
+   },
+   "used": true
+  },
+  "Oct-06": {
+   "file": "purl_Oct2023/VehicleDynamicsDataset_Oct2023_2023-10_6.csv",
+   "duration_s": 110.56079220000001,
+   "length_m": 2547.115931763866,
+   "v_max": 32.01716647532413,
+   "t_init": 7.0,
+   "t_eval0": 11.0,
+   "n_corners": 12,
+   "n_corners_before_trim": 12,
+   "peak_g": 1.091695565547552,
+   "corner_time_frac": 0.3249119064909359,
+   "own_fit": {
+    "cf": 5.067623997902095,
+    "cr": 6.458877269006633,
+    "Rw": 0.32024777329473064
+   },
+   "used": true
+  },
+  "Oct-07": {
+   "file": "purl_Oct2023/VehicleDynamicsDataset_Oct2023_2023-10_7.csv",
+   "duration_s": 134.9708164,
+   "length_m": 2956.153748765225,
+   "v_max": 31.855538603353953,
+   "t_init": 10.0,
+   "t_eval0": 14.0,
+   "n_corners": 10,
+   "n_corners_before_trim": 10,
+   "peak_g": 1.0758501584844364,
+   "corner_time_frac": 0.25195168077894853,
+   "own_fit": {
+    "cf": 30.688284776044867,
+    "cr": 29.565036260017166,
+    "Rw": 0.32008796336749146
+   },
+   "used": true
+  },
+  "Oct-08": {
+   "file": "purl_Oct2023/VehicleDynamicsDataset_Oct2023_2023-10_8.csv",
+   "duration_s": 211.81214889999998,
+   "length_m": 5129.089023085316,
+   "v_max": 32.07542564039454,
+   "t_init": 7.0,
+   "t_eval0": 11.0,
+   "n_corners": 24,
+   "n_corners_before_trim": 24,
+   "peak_g": 1.0945545992538137,
+   "corner_time_frac": 0.27707180163329986,
+   "own_fit": {
+    "cf": 35.556040856827586,
+    "cr": 32.41894144215021,
+    "Rw": 0.32086663574500085
+   },
+   "used": true
+  },
+  "Oct-09": {
+   "file": "purl_Oct2023/VehicleDynamicsDataset_Oct2023_2023-10_9.csv",
+   "duration_s": 119.21013403185748,
+   "length_m": 2580.941236208105,
+   "v_max": 31.983901580857918,
+   "t_init": 2.0,
+   "t_eval0": 6.0,
+   "n_corners": 10,
+   "n_corners_before_trim": 10,
+   "peak_g": 1.088018549418377,
+   "corner_time_frac": 0.27254129538071387,
+   "own_fit": {
+    "cf": 23.279741893934627,
+    "cr": 26.970539947490053,
+    "Rw": 0.31905563135788995
+   },
+   "used": true
+  }
+ },
+ "nominal_degradation": {
+  "rate_hz": 5.0,
+  "sigma_gm": 1.0,
+  "tau_gm": 20.0,
+  "sigma_w": 0.3,
+  "latency": 0.0,
+  "ay_thresh_g": 0.8,
+  "out_min": 2.0,
+  "out_max": 4.0,
+  "placement": "corner",
+  "b_acc": 0.05,
+  "b_gyro": 0.003490658503988659,
+  "b_steer": 0.008726646259971648,
+  "n_steer": 0.0017453292519943296,
+  "n_wheel": 0.005,
+  "imu_bias": 1.0,
+  "sigma_spd": 0.2,
+  "sigma_crs": 0.017453292519943295
+ }
+}
