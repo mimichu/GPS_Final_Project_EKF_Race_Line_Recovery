@@ -1,0 +1,13 @@
+\begin{tabular}{lcccccc}
+\hline
+ & \multicolumn{3}{c}{5 Hz, corner outages} & random & \multicolumn{2}{c}{1 Hz, corner outages} \\
+ & RMSE$_{\rm out}$ [m] & apex $e$ [m] & apex $v$ [m/s] & RMSE$_{\rm out}$ [m] & RMSE$_{\rm out}$ [m] & apex $e$ [m] \\
+\hline
+GNSS interpolation & 11.61 $\pm$ 2.90 & 11.71 & 1.39 & 6.84 & 18.56 & 17.19 \\
+GNSS-only KF + RTS smoother & 2.12 $\pm$ 0.74 & 1.20 & 0.48 & 1.54 & 3.55 & 1.87 \\
+A: GNSS/INS EKF & 1.92 $\pm$ 0.12 & 1.05 & 0.30 & 1.81 & 2.17 & 1.17 \\
+A: GNSS/INS EKF + RTS smoother & 1.44 $\pm$ 0.04 & 0.83 & 0.13 & 1.44 & 1.34 & 0.78 \\
+B: bicycle EKF & 1.73 $\pm$ 0.28 & 1.04 & 0.11 & 1.65 & 1.81 & 1.06 \\
+C: bicycle EKF + RTS smoother & 1.30 $\pm$ 0.26 & 0.72 & 0.07 & 1.33 & 1.26 & 0.69 \\
+\hline
+\end{tabular}

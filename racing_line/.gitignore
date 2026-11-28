@@ -1,0 +1,16 @@
+# Python / environments
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+# dataset is not redistributed here (download from https://purl.stanford.edu/hh613qz0317)
+*.csv
+# LaTeX build files
+report/*.aux
+report/*.log
+report/*.bbl
+report/*.blg
+report/*.out
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz

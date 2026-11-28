@@ -1,0 +1,9 @@
+\begin{tabular}{lccccc}
+\toprule
+Paired difference & Lat. RMSE [m] & Along RMSE [m] & Apex offset [m] & Apex speed [m/s] & Sector time [s]\\
+\midrule
+bicycle EKF $-$ GNSS/INS EKF (vehicle model) & -0.17 $\pm$ 0.07 (72\%) & -0.32 $\pm$ 0.07 (83\%) & -0.08 $\pm$ 0.06 (66\%) & -0.188 $\pm$ 0.016 (100\%) & -0.005 $\pm$ 0.003 (57\%) \\
+bicycle EKF + RTS smoother $-$ bicycle EKF (smoothing) & -0.50 $\pm$ 0.07 (96\%) & -0.28 $\pm$ 0.05 (91\%) & -0.40 $\pm$ 0.06 (93\%) & -0.049 $\pm$ 0.005 (99\%) & -0.007 $\pm$ 0.002 (69\%) \\
+bicycle EKF + RTS smoother $-$ GNSS/INS EKF (total) & -0.66 $\pm$ 0.08 (99\%) & -0.60 $\pm$ 0.08 (100\%) & -0.48 $\pm$ 0.06 (95\%) & -0.237 $\pm$ 0.016 (100\%) & -0.012 $\pm$ 0.004 (70\%) \\
+\bottomrule
+\end{tabular}
