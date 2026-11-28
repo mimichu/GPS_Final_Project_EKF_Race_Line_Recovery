@@ -111,7 +111,7 @@ ekf-racing-line-recovery/
 
 ---
 
-## racing_line/ (Chuer)
+## Added folder racing_line/ 
 
 `racing_line/` contains Chuer's EKF/RTS racing-line recovery pipeline, imported with its full git history:
 
