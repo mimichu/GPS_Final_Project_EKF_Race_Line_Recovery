@@ -94,3 +94,12 @@ ekf-racing-line-recovery/
 - **Track A (Estimation & Benchmarking):** Workstreams 2 & 3 — Synthetic degradation engine, 6-state EKF, RTS smoother, and RTK $\text{RMSE}_{\text{pos}}$ validation.
 - **Track B (Data, Geometry & Coaching):** Workstreams 1 & 4 — Unified loaders, OSM track map module, Frenet projection, minimum-curvature optimal line, and visualization/animations.
 - **Sync Point:** Both tracks meet at the **Unified Telemetry Schema** and **TUMFTM Centerline Schema**, then combine for Workstream 5.
+
+---
+
+## References & Data Sources
+
+- **Stanford Dynamic Design Lab (DDL) Vehicle Dynamics Dataset** — High-precision 200 Hz RTK-GPS and IMU track telemetry (Thunderhill Raceway Park West, VW Golf GTI) used as ground truth for EKF/RTS benchmarking:  
+  https://purl.stanford.edu/hh613qz0317
+- **TUMFTM Racetrack Database** — Standardized racetrack centerline and track-boundary CSV schema (`s_m, x_m, y_m, psi_rad, kappa_radpm, w_tr_right_m, w_tr_left_m`) adopted for our OSM track extraction and Frenet-frame tooling:  
+  https://github.com/TUMFTM/racetrack-database
