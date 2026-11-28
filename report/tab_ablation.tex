@@ -2,7 +2,7 @@
 \toprule
  & & \multicolumn{3}{c}{Outage position RMSE [m]} & \multicolumn{3}{c}{Apex offset error [m]}\\
 \cmidrule(lr){3-5}\cmidrule(lr){6-8}
-Experiment & Seeds & A & B & C & A & B & C\\
+Experiment & Seeds & \shortstack{GNSS/INS\\EKF} & \shortstack{bicycle\\EKF} & \shortstack{bicycle EKF\\+ RTS smoother} & \shortstack{GNSS/INS\\EKF} & \shortstack{bicycle\\EKF} & \shortstack{bicycle EKF\\+ RTS smoother}\\
 \midrule
 Nominal (5 Hz, corner outages) & 100 & 2.01 & 1.67 & 1.11 & 1.11 & 1.03 & 0.63 \\
 Random outage placement & 50 & 1.78 & 1.45 & 1.12 & 0.89 & 0.86 & 0.62 \\

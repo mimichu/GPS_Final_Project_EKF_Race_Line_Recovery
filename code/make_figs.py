@@ -12,10 +12,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get("FIG_DIR", os.path.join(HERE, "..", "figs"))
 RES = os.environ.get("RESULTS_DIR", os.path.join(HERE, "..", "results"))
 os.makedirs(OUT, exist_ok=True)
-from plotstyle import PAL, setup, shadow_bar
+from plotstyle import PAL, LAB as _LAB, setup, shadow_bar
 COL = dict(PAL, T="#1a1a1a")   # shared palette (plotstyle.py); truth in black
-LAB = dict(T="RTK truth", G="GNSS fixes / interp.", A="A: GNSS/INS EKF", B="B: bicycle EKF",
-           C="C: B + RTS smoother")
+LAB = dict(_LAB, G="GNSS fixes / interp.")
 LS = dict(A="-", B="--", C="-")
 plt.rcParams.update({"font.size": 14, "axes.titlesize": 15, "axes.labelsize": 14,
                      "legend.fontsize": 12, "axes.spines.top": False, "axes.spines.right": False,
@@ -134,7 +133,7 @@ def fig_bars():
     mets = [("rmse_tot_out", "Outage position\nRMSE [m]"), ("rmse_e_out", "Outage lateral\nRMSE [m]"),
             ("apex_e_mae", "Apex offset\nerror [m]"), ("apex_v_mae", "Apex speed\nerror [m/s]"),
             ("sector_dt_mae", "Sector time\nerror [s]")]
-    fig, axs = plt.subplots(1, len(mets), figsize=(17, 4.6))
+    fig, axs = plt.subplots(1, len(mets), figsize=(19, 5.0))
     for ax, (m, lab) in zip(axs, mets):
         ks = ["A", "B", "C"]
         mu = [s[k][m]["mean"] for k in ks]
@@ -143,20 +142,19 @@ def fig_bars():
         ax.set_xlim(-0.6, len(ks) - 0.4)
         for xi, (k, m_, s_) in enumerate(zip(ks, mu, sd)):
             shadow_bar(ax, xi, m_, 0.65, COL[k], yerr=s_)
-        ax.set_xticks(range(len(ks))); ax.set_xticklabels(ks)
+        ax.set_xticks(range(len(ks))); ax.set_xticklabels([LAB[k].replace(": ", ":\n").replace("/INS ", "/INS\n").replace(" EKF", "\nEKF").replace(" + ", "\n+ ") for k in ks], fontsize=9.5)
         for xi, (v, s_) in enumerate(zip(mu, sd)):
             ax.text(xi, v + s_ + 0.02 * ax.get_ylim()[1], (f"{v:.3f}" if v < 0.1 else f"{v:.2f}"), ha="center", va="bottom",
                     fontsize=13, fontweight="bold")
         ax.set_title(lab); ax.grid(axis="x", visible=False)
-    fig.suptitle(f"Nominal experiment: mean ± std over {s['_n_seeds']} paired seeds "
-                 "(A: GNSS/INS EKF, B: bicycle EKF, C: B + RTS)", y=1.12)
+    fig.suptitle(f"Nominal experiment: mean ± std over {s['_n_seeds']} paired seeds", y=1.12)
     fig.savefig(f"{OUT}/fig_metrics_bars.png"); plt.close(fig)
 
 
 def fig_ablation():
     names = [("nominal", "Nominal (5 Hz, corners)"), ("random_placement", "Random outage placement"),
              ("rate_1hz", "GNSS 1 Hz"), ("rate_10hz", "GNSS 10 Hz"),
-             ("A_with_drift_B_without", "A +drift states, B −drift states"),
+             ("A_with_drift_B_without", "GNSS/INS EKF +drift, bicycle EKF −drift"),
              ("sigma_gm_0.5", "Drift σ = 0.5 m"), ("sigma_gm_3", "Drift σ = 3 m"),
              ("tau_gm_5", "Drift τ = 5 s"), ("tau_gm_60", "Drift τ = 60 s"),
              ("no_imu_bias", "No injected IMU bias"), ("latency_0.2", "Latency 0.2 s")]

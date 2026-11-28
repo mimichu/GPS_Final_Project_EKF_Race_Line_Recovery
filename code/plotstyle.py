@@ -4,8 +4,11 @@ import matplotlib
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 
-PAL = {"G": "#9a9a9a", "K": "#a98fc2", "K+RTS": "#8a6fb0", "A": "#7aa0c8", "A+RTS": "#4f7aa8",
-       "B": "#8ea58a", "C": "#e7bf5c"}   # Figure-3-like: steel blue, lilac, sage, mustard
+PAL = {"G": "#9a9a9a", "K": "#e0907c", "K+RTS": "#8a6fb0", "A": "#7aa0c8", "A+RTS": "#4f7aa8",
+       "B": "#8ea58a", "C": "#e7bf5c"}   # Figure-3-like: steel blue, coral (K), plum (K+RTS), sage, mustard
+LAB = {"G": "GNSS interpolation", "K": "GNSS-only KF", "K+RTS": "GNSS-only KF + RTS smoother",
+       "A": "A: GNSS/INS EKF", "A+RTS": "A: GNSS/INS EKF + RTS smoother",
+       "B": "B: bicycle EKF", "C": "C: bicycle EKF + RTS smoother", "T": "RTK truth"}
 EDGE = "#1f1f1f"
 SHADOW = "#2a2a2a"
 
@@ -37,4 +40,4 @@ def shadow_bar(ax, x, h, w, color, label=None, yerr=None, dx=None, dy=None, zord
 
 def legend_patches(keys):
     from matplotlib.patches import Patch
-    return [Patch(facecolor=PAL[k], edgecolor=EDGE, label=k) for k in keys]
+    return [Patch(facecolor=PAL[k], edgecolor=EDGE, label=LAB[k]) for k in keys]

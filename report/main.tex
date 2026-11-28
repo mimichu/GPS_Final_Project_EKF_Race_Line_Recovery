@@ -46,6 +46,13 @@
 \newcommand{\vect}[1]{\mathbf{#1}}
 \newcommand{\coderepo}{\url{https://github.com/mimichu/GPS_Final_Project_EKF_Race_Line_Recovery}}
 
+\newcommand{\EA}{GNSS/INS EKF}
+\newcommand{\EAR}{GNSS/INS EKF + RTS smoother}
+\newcommand{\EB}{bicycle EKF}
+\newcommand{\EC}{bicycle EKF + RTS smoother}
+\newcommand{\EK}{GNSS-only KF}
+\newcommand{\EKR}{GNSS-only KF + RTS smoother}
+
 \begin{document}
 
 \begin{center}
@@ -56,7 +63,7 @@
 \end{center}
 
 \section{Abstract}
-Lap-time coaching needs vehicle positions with sub-meter lateral accuracy through corners, which today requires RTK GNSS fused with tactical-grade inertial sensors. Consumer receivers deliver low-rate, meter-level fixes with temporally correlated error, and they degrade exactly where coaching needs them: in high-$g$ corners. We ask how much of the racing line a physics-informed estimator can recover from such measurements. Starting from a 200~Hz RTK/INS trajectory of an automated VW Golf at Thunderhill Raceway, we build a seeded degradation model that downsamples the reference to 5~Hz, adds first-order Gauss--Markov drift ($\sigma = 1$~m, $T_c = 20$~s) and white noise, injects inertial and steering biases, and removes 2--4~s of fixes centered on each of the twelve corners above 0.8~$g$. We compare three estimators implemented from scratch under identical, paired outages: (A) an 8-state loosely coupled GNSS/INS EKF, (B) a 15-state EKF built on a dynamic bicycle model with online estimation of cornering stiffness, wheel radius, steering offset and GNSS drift, and (C) B followed by an extended Rauch--Tung--Striebel smoother. Over \resNSeeds{} Monte Carlo seeds, the position RMSE inside outages falls from \resATot~m (A) to \resBTot~m (B) and \resCTot~m (C), against \resGTot~m for interpolating the remaining fixes. C is the only estimator with sub-meter lateral error inside outages (\resCLat~m) and sub-meter apex offset error (\resCApex~m), and it cuts apex speed error from \resAApexV~m/s (A) to \resCApexV~m/s. Sector times are within a few hundredths of a second for all filters, because sector boundaries lie on straights where GNSS is available. Ablations show that C stays best across GNSS rate, outage placement, drift parameters and receiver latency, and that smoothing contributes more than the vehicle model. On \fullNHeld{} held-out runs of the full dataset (\fullTotalKm~km) the ranking holds (C \fullNomCOut~m, A \fullNomAOut~m; C better than A in \fullNomCAWins{} of \fullNHeld{} runs), although the bicycle parameters transfer imperfectly between runs. Finally, on a real 1~Hz smartphone log from Sonoma Raceway with no ground truth and no inertial or vehicle signals, a GNSS-only smoother predicts withheld corner fixes to \sonCorKR~m versus \sonCorG~m for interpolation. Code: \coderepo.
+Lap-time coaching needs sub-meter lateral accuracy through corners, which today requires RTK GNSS with tactical-grade inertial sensors; consumer receivers deliver low-rate, meter-level fixes with correlated error that degrade in high-$g$ corners. We ask how much of the racing line a physics-informed estimator can recover from such measurements. Starting from a 200~Hz RTK/INS trajectory of an automated VW Golf at Thunderhill Raceway, we build a seeded degradation model that downsamples the reference to 5~Hz, adds first-order Gauss--Markov drift ($\sigma = 1$~m, $T_c = 20$~s) and white noise, injects inertial and steering biases, and removes 2--4~s of fixes centered on each of the twelve corners above 0.8~$g$. We compare three estimators implemented from scratch under identical, paired outages: (A) an 8-state loosely coupled \EA, (B) a 15-state EKF built on a dynamic bicycle model (\EB) with online estimation of cornering stiffness, wheel radius, steering offset and GNSS drift, and (C) the bicycle EKF followed by an extended Rauch--Tung--Striebel smoother (\EC). Over \resNSeeds{} Monte Carlo seeds, the position RMSE inside outages falls from \resATot~m (\EA) to \resBTot~m (\EB) and \resCTot~m (\EC), against \resGTot~m for interpolating the remaining fixes. The \EC{} is the only estimator with sub-meter lateral error inside outages (\resCLat~m) and sub-meter apex offset error (\resCApex~m), and it cuts apex speed error from \resAApexV~m/s (\EA) to \resCApexV~m/s. Ablations show that the \EC{} stays best across GNSS rate, outage placement, drift parameters and receiver latency, and that smoothing contributes more than the vehicle model. On \fullNHeld{} held-out runs of the full dataset (\fullTotalKm~km) the ranking holds (\EC{} \fullNomCOut~m, \EA{} \fullNomAOut~m; the former better in \fullNomCAWins{} of \fullNHeld{} runs), although the bicycle parameters transfer imperfectly between runs. Finally, on a real 1~Hz smartphone log from Sonoma Raceway with no ground truth and no inertial or vehicle signals, a GNSS-only smoother predicts withheld corner fixes to \sonCorKR~m versus \sonCorG~m for interpolation. Code: \coderepo.
 
 \section{Introduction}
 \subsection{Motivation}
@@ -89,7 +96,7 @@ Recovering a sub-meter racing line from consumer GNSS would make quantitative co
 The smartphone studies are static or low-dynamic, and GSDC is mostly highway driving at 1~Hz; none gives errors conditioned on maneuvers near the friction limit. The vehicle-model estimators were judged mainly on sideslip and yaw rate, usually with good GNSS available; their value for reconstructing racing-line geometry from consumer GNSS with outages, compared against an inertial-only filter on the same data, has not been reported. Smoothing has mostly been used to generate references, and its benefit inside cornering outages, measured with coaching metrics, has not been quantified. The racing-line work assumes precise positions and addresses generation, not estimation.
 
 \subsection{Comparison of our and prior approaches}
-Table~\ref{tab:related} maps prior work onto this study. Because A, B and C see identical seeded measurements, the paired differences B$-$A and C$-$B isolate the vehicle model and smoothing respectively. We add two references the proposal did not plan: interpolation of the remaining GNSS fixes (what a logger without a filter would show) and A with the same RTS smoother (to check whether smoothing alone explains C's advantage).
+Table~\ref{tab:related} maps prior work onto this study. Because all estimators see identical seeded measurements, the paired differences \EB{} minus \EA{} and \EC{} minus \EB{} isolate the vehicle model and smoothing respectively. We add two references the proposal did not plan: interpolation of the remaining GNSS fixes (what a logger without a filter would show) and the \EAR{} (to check whether smoothing alone explains the advantage of the \EC).
 
 \begin{table}[!htbp]
 \centering\small
@@ -100,9 +107,9 @@ Table~\ref{tab:related} maps prior work onto this study. Because A, B and C see 
 Work & Used here & Open question & Role \\
 \midrule
 \citet{fu2020android}; \citet{zhang2018quality}; \citet{humphreys2016feasibility} & Phone GNSS error mechanisms & Errors under high-$g$ dynamics & Degradation model \\
-\citet{groves2013principles} & Loosely coupled GNSS/INS EKF & Racing-line accuracy in corner outages & Baseline A \\
-\citet{ryu2004integrating}; \citet{anderson2004estimation}; \citet{bevly2006integrating} & Vehicle-model estimation & Consumer GNSS, outages, line metrics & Baseline B \\
-\citet{rauch1965maximum} & Fixed-interval smoothing & Benefit inside cornering outages & Method C \\
+\citet{groves2013principles} & Loosely coupled GNSS/INS EKF & Racing-line accuracy in corner outages & A: \EA{} \\
+\citet{ryu2004integrating}; \citet{anderson2004estimation}; \citet{bevly2006integrating} & Vehicle-model estimation & Consumer GNSS, outages, line metrics & B: \EB{} \\
+\citet{rauch1965maximum} & Fixed-interval smoothing & Benefit inside cornering outages & C: \EC{} \\
 \citet{kapania2016sequential} & Curvilinear frame $(s,e)$ & Estimation from degraded sensors & Metrics \\
 \bottomrule
 \end{tabular}
@@ -130,7 +137,7 @@ Let $\vect{x}^\star(t)$ comprise planar position $\vect{p}^\star = [p_E^\star, p
 \end{equation}
 where $\mathcal{T}_g$ is the GNSS epoch grid, $\mathcal{T}_u$ the sensor grid, $\mathcal{G}^{(m)}$ the union of outage intervals and $\tilde{\vect{u}}$ the corrupted vehicle and inertial signals.
 
-\textit{Estimation.} An estimator $\Phi$ returns $\hat{\vect{x}}(t) = \Phi(\mathcal{Z}^{(m)})$. A and B are causal; C conditions on the whole record.
+\textit{Estimation.} An estimator $\Phi$ returns $\hat{\vect{x}}(t) = \Phi(\mathcal{Z}^{(m)})$. The \EA{} and \EB{} are causal; the \EC{} conditions on the whole record.
 
 \textit{Curvilinear frame.} Let $\vect{c}(s)$ be a smooth reference curve with unit tangent $\vect{t}(s)$, left normal $\vect{n}(s)$ and curvature $\kappa(s)$. A position maps to
 \begin{equation}
@@ -140,7 +147,7 @@ The racing line is $e^\star(s)$. The dataset has no surveyed centerline, so we t
 
 \textit{Objective.} We seek the estimator minimizing the expected coaching error over degradation realizations,
 \begin{equation}
-\Phi^\dagger = \arg\min_{\Phi \in \{A,B,C\}} \mathbb{E}_m\big[\vect{J}(\Phi(\mathcal{Z}^{(m)}), \vect{x}^\star)\big],
+\Phi^\dagger = \arg\min_{\Phi \in \{\text{A},\text{B},\text{C}\}} \mathbb{E}_m\big[\vect{J}(\Phi(\mathcal{Z}^{(m)}), \vect{x}^\star)\big],
 \end{equation}
 reporting the components of $\vect{J}$ separately:
 \begin{enumerate}
@@ -156,7 +163,7 @@ Fig.~\ref{fig:setup} summarizes the setup: one reference, one seeded degradation
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.72\linewidth]{figures/f1_problem.png}
+\includegraphics[width=0.62\linewidth]{figures/f1_problem.png}
 \caption{Problem setup. The RTK/INS reference is degraded by a seeded operator $\mathcal{D}_\theta$; every estimator receives the identical corrupted measurement set and is scored against the reference in the curvilinear frame $(s,e)$.}
 \label{fig:setup}
 \end{figure}
@@ -176,15 +183,15 @@ with $\bm\varepsilon_0 \sim \mathcal{N}(\vect 0, \sigma_\varepsilon^2 \vect I)$ 
 
 \textit{Monte Carlo protocol.} Each seed fixes the drift and white-noise realization, the outage durations and the biases, and is shared by all estimators. We run \resNSeeds{} seeds for the nominal case and 50 per ablation, and report means, standard deviations and paired differences with 95\% confidence intervals.
 
-\subsection{Baseline A: loosely coupled GNSS/INS EKF}
+\subsection{Baseline A: loosely coupled GNSS/INS EKF (\EA)}
 State $\vect x_A = [p_E, p_N, v_E, v_N, \psi, b_{ax}, b_{ay}, b_\omega]^\top$. The IMU is the control input. With $\vect R(\psi)$ the body-to-ENU rotation and $\vect a^n = \vect R(\psi)([\tilde a_x, \tilde a_y]^\top - [b_{ax}, b_{ay}]^\top)$,
 \begin{equation}
 \vect p_{k+1} = \vect p_k + \vect v_k\Delta t + \tfrac12 \vect a^n \Delta t^2, \quad \vect v_{k+1} = \vect v_k + \vect a^n\Delta t, \quad \psi_{k+1} = \psi_k + (\tilde\omega_z - b_\omega)\Delta t,
 \end{equation}
-with biases as slow random walks. The Jacobian is nonlinear only through $\psi$. Process noise on velocity and heading comes from the measured high-frequency noise of the logged $a_x$, $a_y$ and $\omega_z$. GNSS updates use $\vect H = [\vect I_2\ \vect 0]$ and $\vect R_g = (\sigma_\varepsilon^2 + \sigma_w^2)\vect I$, which treats the colored drift as white noise of the same variance; an ablation adds explicit drift states. A is initialized from the GNSS fixes in the second before $t = 8$~s (position, velocity and course). In an outage only the time update runs, so accelerometer bias and vibration integrate twice and heading error turns into lateral error.
+with biases as slow random walks. The Jacobian is nonlinear only through $\psi$. Process noise on velocity and heading comes from the measured high-frequency noise of the logged $a_x$, $a_y$ and $\omega_z$. GNSS updates use $\vect H = [\vect I_2\ \vect 0]$ and $\vect R_g = (\sigma_\varepsilon^2 + \sigma_w^2)\vect I$, which treats the colored drift as white noise of the same variance; an ablation adds explicit drift states. The \EA{} is initialized from the GNSS fixes in the second before $t = 8$~s (position, velocity and course). In an outage only the time update runs, so accelerometer bias and vibration integrate twice and heading error turns into lateral error.
 
-\subsection{Baseline B: dynamic bicycle-model EKF}
-B replaces free inertial integration with a dynamic bicycle model, so tire forces from the steering angle and speed couple lateral velocity and yaw rate. The 15 states are
+\subsection{Baseline B: dynamic bicycle-model EKF (\EB)}
+The \EB{} replaces free inertial integration with a dynamic bicycle model, so tire forces from the steering angle and speed couple lateral velocity and yaw rate. The 15 states are
 \begin{equation}
 \vect x_B = [p_E, p_N, \psi, v_x, v_y, r, b_{ax}, b_{ay}, b_r, b_\delta, R_w, c_f, c_r, \varepsilon_E, \varepsilon_N]^\top,
 \end{equation}
@@ -194,114 +201,110 @@ pose, body velocities and yaw rate, three IMU biases, steering offset, effective
 \dot v_y &= F_f\cos\delta' + F_r - r v_x, \qquad \dot r = (l_f F_f\cos\delta' - l_r F_r)/k_z,\\
 F_f &= -c_f\Big(\arctan\frac{v_y + l_f r}{v_x} - \delta'\Big), \qquad F_r = -c_r \arctan\frac{v_y - l_r r}{v_x},
 \end{align}
-with $F_{f,r}$ lateral tire forces per unit mass. Biases, $R_w$, $c_f$ and $c_r$ are random walks and the drift states are first-order Gauss--Markov, $\dot{\bm\varepsilon} = -\bm\varepsilon/T_c + \vect w_\varepsilon$. The model is discretized with Euler steps at 100~Hz using an analytic Jacobian (checked against finite differences to $10^{-5}$). At every step B updates on three measurements, the gyro $\tilde\omega_z = r + b_r$, the lateral accelerometer $\tilde a_y = F_f\cos\delta' + F_r + b_{ay}$ and the mean rear wheel speed $\bar\omega_{w,r} = v_x/R_w$; at GNSS epochs it updates on $\vect z = \vect p + \bm\varepsilon + \vect w$ with $\vect R = \sigma_w^2\vect I$.
+with $F_{f,r}$ lateral tire forces per unit mass. Biases, $R_w$, $c_f$ and $c_r$ are random walks and the drift states are first-order Gauss--Markov, $\dot{\bm\varepsilon} = -\bm\varepsilon/T_c + \vect w_\varepsilon$. The model is discretized with Euler steps at 100~Hz using an analytic Jacobian (checked against finite differences to $10^{-5}$). At every step the \EB{} updates on three measurements, the gyro $\tilde\omega_z = r + b_r$, the lateral accelerometer $\tilde a_y = F_f\cos\delta' + F_r + b_{ay}$ and the mean rear wheel speed $\bar\omega_{w,r} = v_x/R_w$; at GNSS epochs it updates on $\vect z = \vect p + \bm\varepsilon + \vect w$ with $\vect R = \sigma_w^2\vect I$.
 
-\textit{Vehicle parameters.} The dataset gives no mass, inertia or axle positions. We take the Golf's 2.63~m wheelbase, assume a 60/40 front weight split ($l_f = 1.05$~m) and $k_z = 2.0$~m$^2$, and fit $c_f, c_r$ offline to the smoothed log. An unconstrained least-squares fit to the $a_y$ equation alone returns a non-physical negative rear stiffness ($c_f = \resUncCf$, $c_r = \resUncCr$~m/s$^2$/rad), which suggests that the logged lateral velocity is not referenced to the CG or that the linear tire model is too simple near 1~$g$. We therefore fit both the $a_y$ and yaw-acceleration equations with non-negative least squares, giving $c_f = \resCf$ and $c_r = \resCr$~m/s$^2$/rad. The fit is mediocre (residual \resAyRmse~m/s$^2$ against a signal standard deviation of \resAyStd~m/s$^2$; yaw acceleration residual \resRdotRmse{} versus \resRdotStd~rad/s$^2$), so B treats $c_f, c_r$ as states with 30\% initial uncertainty and generous process noise on $v_y$ and $r$. Fitting on the same lap that is then filtered is a limitation we return to in Future Directions.
+\textit{Vehicle parameters.} The dataset gives no mass, inertia or axle positions. We take the Golf's 2.63~m wheelbase, assume a 60/40 front weight split ($l_f = 1.05$~m) and $k_z = 2.0$~m$^2$, and fit $c_f, c_r$ offline to the smoothed log. An unconstrained least-squares fit to the $a_y$ equation alone returns a non-physical negative rear stiffness ($c_f = \resUncCf$, $c_r = \resUncCr$~m/s$^2$/rad), which suggests that the logged lateral velocity is not referenced to the CG or that the linear tire model is too simple near 1~$g$. We therefore fit both the $a_y$ and yaw-acceleration equations with non-negative least squares, giving $c_f = \resCf$ and $c_r = \resCr$~m/s$^2$/rad. The fit is mediocre (residual \resAyRmse~m/s$^2$ against a signal standard deviation of \resAyStd~m/s$^2$; yaw acceleration residual \resRdotRmse{} versus \resRdotStd~rad/s$^2$), so the \EB{} treats $c_f, c_r$ as states with 30\% initial uncertainty and generous process noise on $v_y$ and $r$.
 
 \textit{Design decisions.}
 \begin{itemize}
 \item \textit{Dynamic, not kinematic, model}: at 0.8--1.04~$g$ tire slip is significant and the kinematic bicycle model is inaccurate \citep{kong2015kinematic}.
 \item \textit{IMU as measurements, not inputs}: disagreement between the IMU and the model is then observable, and the biases stay estimable during outages.
-\item \textit{Rear wheels}: the Golf is front-wheel drive, so the undriven rear wheels slip least; averaging left and right cancels the yaw-induced term. B starts with $R_w = 0.315$~m and converges to \resRwFinal~m (offline fit \resRwFit~m), which removes a 1.4\% speed-scale error.
-\item \textit{Explicit drift states}: modeling the colored GNSS error by state augmentation \citep{brown2012introduction} instead of inflating $\vect R$ keeps the filter from reading slow drift as motion. The ablation in Table~\ref{tab:ablation} separates this from the vehicle model.
-\item \textit{Initialization}: the slip expressions are singular as $v_x \to 0$ and the run starts at rest, so B starts at $t = 8$~s ($v_x \approx 9$~m/s) from GNSS position and course and the wheel-speed estimate of $v_x$.
+\item \textit{Rear wheels}: the Golf is front-wheel drive, so the undriven rear wheels slip least; $R_w$ converges from 0.315 to \resRwFinal~m (offline fit \resRwFit~m).
+\item \textit{Explicit drift states}: modeling the colored GNSS error by state augmentation \citep{brown2012introduction} instead of inflating $\vect R$ keeps the filter from reading slow drift as motion.
+\item \textit{Initialization}: the slip terms are singular as $v_x \to 0$, so the \EB{} starts at $t = 8$~s ($v_x \approx 9$~m/s).
 \end{itemize}
 
-\subsection{Method C: extended RTS smoother}
-Fig.~\ref{fig:arch} (Appendix) shows the three estimators. In an outage B can only extrapolate from the corner entry, and its estimate jumps at the first fix afterwards. C stores $\hat{\vect x}_{k|k}$, $\vect P_{k|k}$, $\hat{\vect x}_{k+1|k}$, $\vect P_{k+1|k}$ and $\vect F_k$ from B and runs \citep{rauch1965maximum}
+\subsection{Method C: extended RTS smoother (\EC)}
+Fig.~\ref{fig:arch} (Appendix) shows the three estimators. In an outage the \EB{} can only extrapolate from the corner entry, and its estimate jumps at the first fix afterwards. The \EC{} stores $\hat{\vect x}_{k|k}$, $\vect P_{k|k}$, $\hat{\vect x}_{k+1|k}$, $\vect P_{k+1|k}$ and $\vect F_k$ from the \EB{} and runs \citep{rauch1965maximum}
 \begin{equation}
 \vect G_k = \vect P_{k|k}\vect F_k^\top \vect P_{k+1|k}^{-1}, \quad
 \hat{\vect x}_{k|N} = \hat{\vect x}_{k|k} + \vect G_k(\hat{\vect x}_{k+1|N} - \hat{\vect x}_{k+1|k}), \quad
 \vect P_{k|N} = \vect P_{k|k} + \vect G_k(\vect P_{k+1|N} - \vect P_{k+1|k})\vect G_k^\top,
 \end{equation}
-for $k = N-1, \dots, 1$, with $\vect P_{k+1|k}^{-1}$ applied through a Cholesky solve. Heading is kept unwrapped, so no angle wrapping is needed. The first fix after an outage is thereby carried backward through the vehicle model, so the in-outage trajectory is interpolated between corner entry and exit instead of extrapolated from entry alone. Non-causal estimation costs nothing for coaching, which happens after the session, and because C shares B's model, sensors and outages, C$-$B isolates the value of post-outage information. We apply the same smoother to A (``A+RTS'') as an additional reference.
+for $k = N-1, \dots, 1$, with $\vect P_{k+1|k}^{-1}$ applied through a Cholesky solve. Heading is kept unwrapped, so no angle wrapping is needed. The first fix after an outage is thereby carried backward through the vehicle model, so the in-outage trajectory is interpolated between corner entry and exit instead of extrapolated from entry alone. Non-causal estimation costs nothing for coaching, which happens after the session, and because it shares the model, sensors and outages of the \EB, the difference between the two isolates the value of post-outage information. We apply the same smoother to the \EA{} (the \EAR) as an additional reference.
 
 
-\subsection{GNSS-only reference K}
-To measure what the inertial and vehicle data contribute, and because a phone-only log supports nothing else, we add K: a 6-state constant-acceleration Kalman filter with state $[p_E, p_N, v_E, v_N, a_E, a_N]$ driven by white jerk ($q_j = 8$~m\,s$^{-3}/\sqrt{\text{Hz}}$ per axis). It updates on GNSS position and, when the receiver reports them, on speed and course, modeled as the velocity delayed by a lag $\tau_v$ (reported $\vect v \approx \vect v - \tau_v \vect a$). K+RTS is K followed by the same RTS smoother.
+\subsection{GNSS-only reference (\EK)}
+To measure what the inertial and vehicle data contribute, and because a phone-only log supports nothing else, we add the \EK: a 6-state constant-acceleration Kalman filter with state $[p_E, p_N, v_E, v_N, a_E, a_N]$ driven by white jerk ($q_j = 8$~m\,s$^{-3}/\sqrt{\text{Hz}}$ per axis). It updates on GNSS position and, when the receiver reports them, on speed and course, modeled as the velocity delayed by a lag $\tau_v$ (reported $\vect v \approx \vect v - \tau_v \vect a$). The \EKR{} is the \EK{} followed by the same RTS smoother.
 
 \subsection{Implementation}
 Everything is written from scratch in Python with NumPy (SciPy only for the non-negative least-squares fit); no GNSS or filtering library is used. One seed of all estimators takes about 3~s on a laptop core. The code, which regenerates every number and figure in this paper, is at \coderepo.
 
 \section{Results}
 \subsection{Experimental procedure and baselines}
-For each seed we generate one degraded measurement set and run five estimators on it: GNSS interpolation (linear interpolation between the remaining fixes, with speed from a 1~s central difference), A, A+RTS, B and C. All metrics are computed on $t \ge 12$~s against the RTK reference. The nominal experiment uses \resNSeeds{} seeds; each ablation changes one factor and uses 50 seeds. All design choices, tuning and the vehicle fit use only the development run \fullDevRun. The \fullNHeld{} other runs serve as a held-out test with everything frozen; for each of them the filters start 1~s after the speed first exceeds 5~m/s, evaluation begins 4~s later, and corner windows are recomputed from that run's own data.
+For each seed we generate one degraded measurement set and run five estimators on it: GNSS interpolation (linear interpolation between the remaining fixes, with speed from a 1~s central difference), the \EA, the \EAR, the \EB{} and the \EC. All metrics are computed on $t \ge 12$~s against the RTK reference. The nominal experiment uses \resNSeeds{} seeds; each ablation changes one factor and uses 50 seeds. All design choices, tuning and the vehicle fit use only the development run \fullDevRun. The \fullNHeld{} other runs serve as a held-out test with everything frozen; for each of them the filters start 1~s after the speed first exceeds 5~m/s, evaluation begins 4~s later, and corner windows are recomputed from that run's own data.
 
 \subsection{Quantitative analysis}
-Table~\ref{tab:main} gives (Fig.~\ref{fig:bars} in the Appendix plots them) the nominal results. Interpolating the remaining fixes cuts every corner (\resGTot~m RMSE in outages, \resGApex~m apex offset), so any filter is a large improvement. Among the filters, the vehicle model reduces outage position RMSE by \resBATot~m (\resBATotPctRed\%; better in \resBAPct\% of seeds) and smoothing by a further \resCBTot~m (\resCBTotPctRed\%; better in \resCBPct\% of seeds). C is the only estimator with sub-meter lateral RMSE inside outages (\resCLat~m) and sub-meter apex offset (\resCApex~m). Its outage error (\resCTot~m) is below the error of the raw fixes themselves (1.48~m), because the drift states and the vehicle model let the smoother partly separate the slowly varying GNSS bias from the motion. Table~\ref{tab:paired} in the Appendix gives the paired differences; all intervals for the outage and apex metrics exclude zero.
+Table~\ref{tab:main} gives (Fig.~\ref{fig:bars} in the Appendix plots them) the nominal results. Interpolating the remaining fixes cuts every corner (\resGTot~m RMSE in outages, \resGApex~m apex offset), so any filter is a large improvement. Among the filters, the vehicle model reduces outage position RMSE by \resBATot~m (\resBATotPctRed\%; better in \resBAPct\% of seeds) and smoothing by a further \resCBTot~m (\resCBTotPctRed\%; better in \resCBPct\% of seeds). The \EC{} is the only estimator with sub-meter lateral RMSE inside outages (\resCLat~m) and sub-meter apex offset (\resCApex~m). Its outage error (\resCTot~m) is below the error of the raw fixes themselves (1.48~m), because the drift states and the vehicle model let the smoother partly separate the slowly varying GNSS bias from the motion. Table~\ref{tab:paired} in the Appendix gives the paired differences; all intervals for the outage and apex metrics exclude zero.
 
 \begin{table}[!htbp]
 \centering\small
 \caption{Nominal results (mean $\pm$ standard deviation over \resNSeeds{} paired seeds; best filter in bold). ``In outages'' metrics use only samples inside GNSS outages.}
 \label{tab:main}
-\input{tab_main.tex}
+\resizebox{\linewidth}{!}{\input{tab_main.tex}}
 \end{table}
 
 
-The metrics separate into two groups. Apex speed error depends on velocity, and here the vehicle model matters most: B's wheel-speed measurement, with the radius estimated online, gives \resBApexV~m/s against \resAApexV~m/s for A, which integrates a vibrating accelerometer through the outage. Sector time error is a few hundredths of a second for every filter (\resASector, \resBSector, \resCSector~s for A, B, C) and even for interpolation (\resGSector~s). This is a property of our sector design, not of the filters: boundaries sit on straights where GNSS is available, so sector timing depends only on along-track error there, which is governed by the GNSS drift (about 1~m, or 0.03~s at 30~m/s). The planned sector-time metric therefore does not discriminate between the estimators in this setup.
+The metrics separate into two groups. Apex speed error depends on velocity, and here the vehicle model matters most: the wheel-speed measurement of the \EB, with the radius estimated online, gives \resBApexV~m/s against \resAApexV~m/s for the \EA, which integrates a vibrating accelerometer through the outage. Sector time error is a few hundredths of a second for every filter (\resASector, \resBSector, \resCSector~s for the \EA, \EB{} and \EC) and even for interpolation (\resGSector~s). This reflects our sector design, not the filters: boundaries sit on straights where GNSS is available, so timing depends on the GNSS drift there (about 1~m, or 0.03~s at 30~m/s), and the metric does not discriminate between estimators.
 
-Fig.~\ref{fig:growth} in the Appendix shows how error evolves inside an outage, averaged over all outages of \resProfSeeds{} seeds. A's error grows from \resProfAstart{} to \resProfAend~m and B's from \resProfBstart{} to \resProfBend~m by the end of the outage, while C stays nearly flat at or below \resProfCmax~m: the smoother turns extrapolation into interpolation, as intended.
+Fig.~\ref{fig:growth} in the Appendix shows how error evolves inside an outage, averaged over all outages of \resProfSeeds{} seeds. The error of the \EA{} grows from \resProfAstart{} to \resProfAend~m and that of the \EB{} from \resProfBstart{} to \resProfBend~m by the end of the outage, while the \EC{} stays nearly flat at or below \resProfCmax~m: the smoother turns extrapolation into interpolation, as intended.
 
 
-\textit{Ablations.} Table~\ref{tab:ablation} (Appendix) changes one factor at a time. C has the lowest outage error in every experiment, and B beats A in every experiment except the latency one.
+\textit{Ablations.} Table~\ref{tab:ablation} (Appendix) changes one factor at a time; triples below are \EA{} / \EB{} / \EC. The \EC{} has the lowest outage error in every experiment, and the \EB{} beats the \EA{} in every experiment except the latency one.
 \begin{itemize}
-\item \textit{Outage placement.} Random placement with the same durations gives \resRandATot{} / \resRandBTot{} / \resRandCTot~m for A / B / C, against \resATot{} / \resBTot{} / \resCTot~m for corner placement: corners hurt A and B, which extrapolate through them, while C is almost unaffected.
-\item \textit{GNSS rate.} At 1~Hz (smartphone rate) A degrades to \resOneHzATot~m, while B and C hardly change (\resOneHzBTot{} and \resOneHzCTot~m); at 10~Hz the results are \resTenHzATot{} / \resTenHzBTot{} / \resTenHzCTot~m. The vehicle model makes the filter far less dependent on fix rate.
-\item \textit{Drift states versus vehicle model.} Giving A the two drift states and removing them from B yields \resDriftATot{} / \resDriftBTot{} / \resDriftCTot~m. On the same 50 seeds the nominal values are \resNomFiftyATot{} / \resNomFiftyBTot{} / \resNomFiftyCTot~m, so drift states do not help A, removing them costs B about 0.1~m, and they matter most for the smoother C. Most of the A$\to$B gain therefore comes from the vehicle model, not from colored-noise modeling.
+\item \textit{Outage placement.} Random placement with the same durations gives \resRandATot{} / \resRandBTot{} / \resRandCTot~m, against \resATot{} / \resBTot{} / \resCTot~m for corner placement: corners hurt the two causal filters, which extrapolate through them, while the \EC{} is almost unaffected.
+\item \textit{GNSS rate.} At 1~Hz (smartphone rate) the \EA{} degrades to \resOneHzATot~m, while the other two hardly change (\resOneHzBTot{} and \resOneHzCTot~m); at 10~Hz the results are \resTenHzATot{} / \resTenHzBTot{} / \resTenHzCTot~m. The vehicle model makes the filter far less dependent on fix rate.
+\item \textit{Drift states versus vehicle model.} Giving the \EA{} the two drift states and removing them from the \EB{} yields \resDriftATot{} / \resDriftBTot{} / \resDriftCTot~m. On the same 50 seeds the nominal values are \resNomFiftyATot{} / \resNomFiftyBTot{} / \resNomFiftyCTot~m, so drift states do not help the \EA, removing them costs the \EB{} about 0.1~m, and they matter most for the \EC. Most of the gain of the \EB{} over the \EA{} therefore comes from the vehicle model, not from colored-noise modeling.
 \item \textit{Drift parameters.} The GNSS drift sets an error floor for every method. With $\sigma_\varepsilon = 0.5$~m errors fall to \resSigHalfATot{} / \resSigHalfBTot{} / \resSigHalfCTot~m; with 3~m they rise to \resSigThreeATot{} / \resSigThreeBTot{} / \resSigThreeCTot~m. A short correlation time ($T_c = 5$~s) gives \resTauFiveATot{} / \resTauFiveBTot{} / \resTauFiveCTot~m and a long one (60~s) \resTauSixtyATot{} / \resTauSixtyBTot{} / \resTauSixtyCTot~m.
-\item \textit{IMU bias and latency.} Without injected IMU biases A improves only to \resNoBiasATot~m, so vibration and heading drift, not bias, dominate its outage error. A 0.2~s receiver latency, which none of the filters models, raises the errors to \resLatATot{} / \resLatBTot{} / \resLatCTot~m, in both the along-track and lateral directions (a 0.2~s delay is 6~m of travel at 30~m/s). Here B is no better than A, because the wheel-speed and gyro measurements are on time and conflict with the delayed fixes; latency must be modeled in the filter.
+\item \textit{IMU bias and latency.} Without injected IMU biases the \EA{} improves only to \resNoBiasATot~m, so vibration and heading drift, not bias, dominate its outage error. A 0.2~s receiver latency, which none of the filters models, raises the errors to \resLatATot{} / \resLatBTot{} / \resLatCTot~m, in both the along-track and lateral directions (a 0.2~s delay is 6~m of travel at 30~m/s). Here the \EB{} is no better than the \EA, because the wheel-speed and gyro measurements are on time and conflict with the delayed fixes; latency must be modeled in the filter.
 \end{itemize}
 
 
 
 
 \subsection{Qualitative analysis}
-Fig.~\ref{fig:corner} shows the hardest corner (peak 1.04~$g$, 3.8~s outage) for seed 0. A drifts steadily outward and reaches about 3~m of error at the end of the outage; B stays within roughly 1.5~m; both jump when the first fix returns, and that fix itself carries the GNSS drift. C has no jump and stays near its pre-outage error throughout. In the apex zoom, all three estimates sit about 1~m to one side of the truth: this is the GNSS drift at the time, which no estimator can fully remove and which the coaching application would see as a constant offset of the whole corner. Fig.~\ref{fig:laterr} in the Appendix shows the lateral error over the full run for the same seed: errors of A and B peak inside outages, while C's error varies slowly and follows the drift.
+Fig.~\ref{fig:corner} shows the hardest corner (peak 1.04~$g$, 3.8~s outage) for seed 0. The \EA{} drifts steadily outward and reaches about 3~m of error at the end of the outage; the \EB{} stays within roughly 1.5~m; both jump when the first fix returns, and that fix itself carries the GNSS drift. The \EC{} has no jump and stays near its pre-outage error throughout. In the apex zoom, all three estimates sit about 1~m to one side of the truth: this is the GNSS drift at the time, which no estimator can fully remove and which the coaching application would see as a constant offset of the whole corner. Fig.~\ref{fig:laterr} in the Appendix shows the lateral error over the full run for the same seed: errors of the two causal filters peak inside outages, while the error of the \EC{} varies slowly and follows the drift.
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.85\linewidth]{figures/fig_corner_detail.png}
+\includegraphics[width=0.78\linewidth]{figures/fig_corner_detail.png}
 \caption{Corner with the highest lateral acceleration, seed 0. Left: apex zoom; right: position error through the corner, outage shaded.}
 \label{fig:corner}
 \end{figure}
 
 
-Filter consistency (NEES/NIS) is analyzed in the Appendix: B and C are close to consistent, whereas A is overconfident because it treats the colored drift as white noise.
+Filter consistency (NEES/NIS) is analyzed in the Appendix: the \EB{} and \EC{} are close to consistent, whereas the \EA{} is overconfident because it treats the colored drift as white noise.
 
 \subsection{Generalization to the full dataset}
-We repeated the nominal, random-placement and 1~Hz experiments on the \fullNHeld{} held-out runs (\fullSeeds{} seeds per run), adding K+RTS. Fig.~\ref{fig:fullpooled} gives the pooled results; Table~\ref{tab:full} and Fig.~\ref{fig:fullrun} in the Appendix give the exact values and every run.
+We repeated the nominal, random-placement and 1~Hz experiments on the \fullNHeld{} held-out runs (\fullSeeds{} seeds per run), adding the \EKR. Fig.~\ref{fig:fullpooled} gives the pooled results; Table~\ref{tab:full} and Fig.~\ref{fig:fullrun} in the Appendix give the exact values and every run.
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.8\linewidth]{figures/fig_full_pooled.png}
-\caption{Held-out runs: outage position RMSE (left) and apex lateral-offset error (right), mean $\pm$ standard deviation of per-run means. Gray labels give interpolation (G), which is off the scale.}
+\includegraphics[width=0.74\linewidth]{figures/fig_full_pooled.png}
+\caption{Held-out runs: outage position RMSE (left) and apex lateral-offset error (right), mean $\pm$ standard deviation of per-run means. Gray labels give GNSS interpolation, which is off the scale.}
 \label{fig:fullpooled}
 \end{figure}
 
 
-The ranking from the development run carries over. C has the lowest outage error (\fullNomCOut~m against \fullNomAOut~m for A and \fullNomBOut~m for B) and beats A in \fullNomCAWins{} of \fullNHeld{} runs (paired difference \fullNomCADiff~$\pm$~\fullNomCACI~m); smoothing improves B in all \fullNomCBWins{} runs (\fullNomCBDiff~$\pm$~\fullNomCBCI~m). Two findings are new. First, B's gain over A is smaller and less reliable than on the development run (\fullNomBADiff~$\pm$~\fullNomBACI~m; \fullNomBAWins{} of \fullNHeld{} runs) and B's spread across runs is larger: on \fullWorstBRun{} B reaches \fullBOutMax~m with an outage NEES of \fullWorstBNees. Refitting the cornering stiffnesses separately per run gives values between about 5 and 35~m/s$^2$/rad, so the identification itself is weakly determined and the vehicle model transfers imperfectly. Second, A+RTS (\fullNomAROut~m) is close to C overall (C better by \fullNomCARDiff~m in \fullNomCARWins{} runs), so on held-out runs most of the benefit comes from smoothing. The GNSS-only smoother K+RTS (\fullNomKROut~m) is far better than interpolation but worse than every IMU-aided estimator, especially at 1~Hz (\fullOneHzKROut~m against \fullOneHzCOut~m for C). Finally, scoring these runs the way we must score Sonoma, against the withheld degraded fixes instead of the truth, preserves the ranking (G \fullGHoldout, K+RTS \fullKRHoldout, C \fullCHoldout~m, with a fix-noise floor near 1~m), which supports using this proxy below.
+The ranking from the development run carries over. The \EC{} has the lowest outage error (\fullNomCOut~m against \fullNomAOut~m for the \EA{} and \fullNomBOut~m for the \EB) and beats the \EA{} in \fullNomCAWins{} of \fullNHeld{} runs (paired difference \fullNomCADiff~$\pm$~\fullNomCACI~m); smoothing improves the \EB{} in all \fullNomCBWins{} runs (\fullNomCBDiff~$\pm$~\fullNomCBCI~m). Two findings are new. First, the gain of the \EB{} over the \EA{} is smaller and less reliable than on the development run (\fullNomBADiff~$\pm$~\fullNomBACI~m; \fullNomBAWins{} of \fullNHeld{} runs) and its spread across runs is larger: on \fullWorstBRun{} it reaches \fullBOutMax~m with an outage NEES of \fullWorstBNees. Refitting the cornering stiffnesses separately per run gives values between about 5 and 35~m/s$^2$/rad, so the identification itself is weakly determined and the vehicle model transfers imperfectly. Second, the \EAR{} (\fullNomAROut~m) is close to the \EC{} overall (the latter better by \fullNomCARDiff~m in \fullNomCARWins{} runs), so on held-out runs most of the benefit comes from smoothing. The \EKR{} (\fullNomKROut~m) is far better than interpolation but worse than every IMU-aided estimator, especially at 1~Hz (\fullOneHzKROut~m against \fullOneHzCOut~m for the \EC). Finally, scoring these runs the way we must score Sonoma, against the withheld degraded fixes instead of the truth, preserves the ranking (GNSS interpolation \fullGHoldout, \EKR{} \fullKRHoldout, \EC{} \fullCHoldout~m, with a fix-noise floor near 1~m), which supports using this proxy below.
 
 \section{Application to a Real Smartphone Log at Sonoma Raceway}
 \subsection{Data}
-We also recorded our own session at Sonoma Raceway with a smartphone running RaceChrono: \sonDurMin~min and 8 laps of a \sonLapLen~km layout, peak speed \sonVmax~m/s. The export has \sonRows{} rows at 20~Hz, but accuracy, speed and satellite count change only on whole seconds: there are \sonFixes{} native 1~Hz fixes, and the rows in between are the app's linear interpolation, which we discard. The reported accuracy has a median of \sonAccMed~m (95th percentile \sonAccPninetyfive~m). The log has no IMU, steering or wheel-speed channels (its acceleration channels are derived from GNSS), so A, B and C cannot run on it, and there is no ground truth. A track centerline from OpenStreetMap describes a different, shorter layout (\sonOsmLen~km, with only \sonOsmFrac\% of fixes within 15~m), so we do not use it as a reference.
+We also recorded our own session at Sonoma Raceway with a smartphone running RaceChrono: \sonDurMin~min and 8 laps of a \sonLapLen~km layout, peak speed \sonVmax~m/s. The 20~Hz export interpolates between \sonFixes{} native 1~Hz fixes; we keep only the native fixes. The reported accuracy has a median of \sonAccMed~m (95th percentile \sonAccPninetyfive~m). The log has no IMU, steering or wheel-speed channels (its acceleration channels are derived from GNSS), so the \EA, \EB{} and \EC{} cannot run on it, and there is no ground truth. An OpenStreetMap centerline describes a different, shorter layout, so we do not use it.
 
 \subsection{Method and evaluation without ground truth}
-We run K and K+RTS on the native fixes. Two parameters are tuned on laps 1--2 only and then frozen: the measurement noise as \sonScale{} times the reported accuracy, and a \sonLag~s lag of the reported speed and course relative to position, found by comparing them with position differences. Laps 3--7 are used to evaluate with four checks that need no truth. (a) \textit{Withheld-fix prediction}: in each of \sonSeeds{} seeds we remove the real fixes inside 2--4~s windows, either centered on corners (\sonNWin{} windows per seed, found as in Section~4 from the GNSS-derived lateral acceleration) or placed at random, and measure the distance between each estimator's prediction and the withheld fixes. Because the withheld fixes are noisy, this is an upper bound on the error to the true path; leaving out single fixes gives the floor. (b) \textit{Consistency}: the normalized innovation squared of K. (c) \textit{Physical plausibility}: the lateral acceleration implied by each path. (d) \textit{Lap-to-lap repeatability} of the line.
+We run the \EK{} and the \EKR{} on the native fixes. Two parameters are tuned on laps 1--2 only and then frozen: the measurement noise as \sonScale{} times the reported accuracy, and a \sonLag~s lag of the reported speed and course relative to position, found by comparing them with position differences. Laps 3--7 are used to evaluate with four checks that need no truth. (a) \textit{Withheld-fix prediction}: in each of \sonSeeds{} seeds we remove the real fixes inside 2--4~s windows, either centered on corners (\sonNWin{} windows per seed, found as in Section~4 from the GNSS-derived lateral acceleration) or placed at random, and measure the distance between each estimator's prediction and the withheld fixes. Because the withheld fixes are noisy, this is an upper bound on the error to the true path; leaving out single fixes gives the floor. (b) \textit{Consistency}: the normalized innovation squared of the \EK. (c) \textit{Physical plausibility}: the lateral acceleration implied by each path. (d) \textit{Lap-to-lap repeatability} of the line.
 
 \subsection{Results}
-Fig.~\ref{fig:sonbars} summarizes the hold-out test; the Appendix gives exact values (Table~\ref{tab:sonoma}) and two example corners (Fig.~\ref{fig:sonoma}). In corner windows, interpolation misses the withheld fixes by \sonCorG~m RMS; it cuts the corner exactly as on Thunderhill. The forward filter K is worse (\sonCorK~m), because with 1~Hz fixes and no inertial data it has nothing to coast on and overshoots on its last velocity. The smoother K+RTS predicts them to \sonCorKR~m (\sonCorKRCross~m cross-track), better than interpolation in every seed (\sonCorKRGDiff~$\pm$~\sonCorKRGCI~m). In random windows the numbers are \sonRndG, \sonRndK{} and \sonRndKR~m. Modeling the speed and course lag matters: without it the corner error rises to \sonNoLagCor~m. K's NIS averages \sonNis{} (ideal 2), with \sonNisFrac\% of epochs inside the 95\% bound, so the tuned noise model is close to consistent. The K+RTS path implies a plausible 99th-percentile lateral acceleration of \sonAyKR~$g$ (app estimate \sonAyRC~$g$; interpolated fixes \sonAyG~$g$). The lap-to-lap spread of the line is about \sonSpreadKR~m for K+RTS and \sonSpreadG~m for the raw fixes: smoothing removes roughness but not the slowly varying GNSS error, which, with real differences between laps, sets this spread. How close this line is to the driven path cannot be known without truth.
+Fig.~\ref{fig:sonbars} summarizes the hold-out test; the Appendix gives exact values (Table~\ref{tab:sonoma}) and two example corners (Fig.~\ref{fig:sonoma}). In corner windows, interpolation misses the withheld fixes by \sonCorG~m RMS; it cuts the corner exactly as on Thunderhill. The forward \EK{} is worse (\sonCorK~m), because with 1~Hz fixes and no inertial data it has nothing to coast on and overshoots on its last velocity. The \EKR{} predicts them to \sonCorKR~m (\sonCorKRCross~m cross-track), better than interpolation in every seed (\sonCorKRGDiff~$\pm$~\sonCorKRGCI~m). In random windows the numbers are \sonRndG, \sonRndK{} and \sonRndKR~m for interpolation, \EK{} and \EKR. Modeling the speed and course lag matters: without it the corner error rises to \sonNoLagCor~m. The NIS of the \EK{} averages \sonNis{} (ideal 2), with \sonNisFrac\% of epochs inside the 95\% bound, so the tuned noise model is close to consistent. The \EKR{} path implies a plausible 99th-percentile lateral acceleration of \sonAyKR~$g$ (app estimate \sonAyRC~$g$; interpolated fixes \sonAyG~$g$). The lap-to-lap spread of the line is about \sonSpreadKR~m for the \EKR{} and \sonSpreadG~m for the raw fixes: smoothing removes roughness but not the slowly varying GNSS error. How close this line is to the driven path cannot be known without truth.
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.68\linewidth]{figures/fig_sonoma_holdout_bars.png}
+\includegraphics[width=0.62\linewidth]{figures/fig_sonoma_holdout_bars.png}
 \caption{Sonoma hold-out test on laps 3--7 (\sonSeeds{} seeds): RMS distance between predicted and withheld real fixes. The withheld fixes have about \sonAccMed~m reported accuracy, so these values bound the true error from above; the dotted line is the single-fix floor.}
 \label{fig:sonbars}
 \end{figure}
 
-
-\section{Scope Changes}
-
-Compared with the proposal: (i) the drift model was not calibrated against GSDC residuals (replaced by sweeps); (ii) IMU biases are constant per run, not random walks; (iii) $l_f$ and $k_z$ were fixed because an unconstrained fit was non-physical; (iv) the reference curve is the RTK path and apexes are defined by peak lateral acceleration; (v) only one latency (0.2~s) was tested; (vi) the Sonoma log has no IMU, vehicle signals or truth, so only K+RTS could be evaluated on it, without ground truth; (vii) the iterated smoother was not needed.
 
 \section{Contributions of Team Members}
 % TODO(authors): replace with your actual split of the work.
@@ -309,14 +312,13 @@ Compared with the proposal: (i) the drift model was not calibrated against GSDC 
 \textbf{Chuer Pan}: [to be filled in by the authors].
 
 \section{Conclusion}
-On seeded degradations of real RTK/INS data at Thunderhill we compared a GNSS/INS EKF (A), a dynamic bicycle-model EKF (B), its RTS smoother (C) and a GNSS-only smoother (K+RTS) under identical high-$g$ corner outages. Three conclusions hold. First, interpolating the surviving fixes is unusable for coaching (\resGApex~m apex error on the development run). Second, smoothing is the largest single gain: C is the only estimator with sub-meter lateral error inside outages (\resCLat~m) and at the apex (\resCApex~m), it is best across GNSS rate, outage placement, drift and latency, and on \fullNHeld{} held-out runs it still leads (\fullNomCOut~m against \fullNomAOut~m for A, better in \fullNomCAWins{} of \fullNHeld{} runs). Third, the vehicle model helps less than the development run suggested: its gain over A shrinks on held-out runs because the cornering stiffnesses are weakly identified and transfer imperfectly, so A+RTS comes close to C. Without inertial data, K+RTS recovers corners far better than interpolation, both on Thunderhill (\fullNomKROut~m) and on our real Sonoma phone log (\sonCorKR{} versus \sonCorG~m to withheld fixes), but stays behind every IMU-aided estimator. Two limits remain: slowly varying GNSS drift sets a floor of about a meter that no estimator removes, and sector times are insensitive to the estimator when boundaries lie on straights. All code is at \coderepo.
+On seeded degradations of real RTK/INS data at Thunderhill we compared the \EA, the \EB, the \EC{} and the \EKR{} under identical high-$g$ corner outages. Three conclusions hold. First, interpolating the surviving fixes is unusable for coaching (\resGApex~m apex error on the development run). Second, smoothing is the largest single gain: the \EC{} is the only estimator with sub-meter lateral error inside outages (\resCLat~m) and at the apex (\resCApex~m), it is best across GNSS rate, outage placement, drift and latency, and on \fullNHeld{} held-out runs it still leads (\fullNomCOut~m against \fullNomAOut~m for the \EA, better in \fullNomCAWins{} of \fullNHeld{} runs). Third, the vehicle model helps less than the development run suggested: its gain over the \EA{} shrinks on held-out runs because the cornering stiffnesses are weakly identified and transfer imperfectly, so the \EAR{} comes close to the \EC. Without inertial data, the \EKR{} recovers corners far better than interpolation, both on Thunderhill (\fullNomKROut~m) and on our real Sonoma phone log (\sonCorKR{} versus \sonCorG~m to withheld fixes), but stays behind every IMU-aided estimator. Slowly varying GNSS drift sets a floor of about a meter that no estimator removes. All code is at \coderepo.
 
 \section{Future Directions}
 \begin{itemize}
-\item Log a phone with an IMU and an RTK reference at a track, to calibrate the drift model and test A, B and C on real phone errors.
-\item Identify vehicle parameters robustly across runs or online, with a saturating (Fiala or brush) tire model.
-\item Attack the drift floor with tightly coupled pseudorange/Doppler processing or lap-to-lap constraints.
-\item Model receiver latency in the filter, and place sector boundaries inside corners.
+\item Log a phone alongside an IMU and an RTK reference to test all estimators on real phone errors.
+\item Identify vehicle parameters robustly across runs, with a saturating tire model.
+\item Attack the drift floor (tightly coupled processing, lap-to-lap constraints); model latency.
 \end{itemize}
 
 
@@ -327,8 +329,11 @@ On seeded degradations of real RTK/INS data at Thunderhill we compared a GNSS/IN
 \clearpage
 \appendix
 \section{Appendix: Additional Results}
+\subsection{Scope changes from the proposal}
+Compared with the proposal: (i) the drift model was not calibrated against GSDC residuals (replaced by sweeps); (ii) IMU biases are constant per run, not random walks; (iii) $l_f$ and $k_z$ were fixed because an unconstrained fit was non-physical; (iv) the reference curve is the RTK path and apexes are defined by peak lateral acceleration; (v) only one latency (0.2~s) was tested; (vi) the Sonoma log has no IMU, vehicle signals or truth, so only the \EKR{} could be evaluated on it, without ground truth; (vii) the iterated smoother was not needed.
+
 \subsection{Filter consistency}
-Table~\ref{tab:consistency} reports the average position normalized estimation error squared (NEES, ideal value 2 for two dimensions) and the GNSS normalized innovation squared (NIS, ideal 2). B and C are close to consistent. A's NIS is far below 2 while its NEES is far above, which is the signature of treating correlated drift as white noise: consecutive innovations are similar, so the filter is overconfident about position yet sees small innovations. A+RTS inherits and amplifies this overconfidence, so although it is accurate, its covariances should not be trusted.
+Table~\ref{tab:consistency} reports the average position normalized estimation error squared (NEES, ideal value 2 for two dimensions) and the GNSS normalized innovation squared (NIS, ideal 2). The \EB{} and \EC{} are close to consistent. The NIS of the \EA{} is far below 2 while its NEES is far above, which is the signature of treating correlated drift as white noise: consecutive innovations are similar, so the filter is overconfident about position yet sees small innovations. The \EAR{} inherits and amplifies this overconfidence, so although it is accurate, its covariances should not be trusted.
 
 \begin{table}[H]
 \centering\small
@@ -341,7 +346,7 @@ Table~\ref{tab:consistency} reports the average position normalized estimation e
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{figures/fig_metrics_bars.png}
-\caption{Nominal results for A, B and C (bars: mean; whiskers: $\pm 1$ standard deviation over seeds).}
+\caption{Nominal results for the \EA, \EB{} and \EC{} (bars: mean; whiskers: $\pm 1$ standard deviation over seeds).}
 \label{fig:bars}
 \end{figure}
 
@@ -357,14 +362,14 @@ Table~\ref{tab:consistency} reports the average position normalized estimation e
 \centering\small
 \caption{Ablations (means over seeds). Each row changes one factor relative to the nominal experiment; ablations use seeds 0--49, so they are paired with the first 50 nominal seeds.}
 \label{tab:ablation}
-\input{tab_ablation.tex}
+\resizebox{\linewidth}{!}{\input{tab_ablation.tex}}
 \end{table}
 
 \subsection{Estimator architecture}
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.6\linewidth]{figures/f5_architecture.png}
-\caption{Estimator architecture. A and B are causal filters; C runs a backward RTS recursion over the stored forward pass of B.}
+\caption{Estimator architecture. The \EA{} and \EB{} are causal filters; the \EC{} runs a backward RTS recursion over the stored forward pass of the \EB.}
 \label{fig:arch}
 \end{figure}
 
@@ -379,9 +384,9 @@ Table~\ref{tab:consistency} reports the average position normalized estimation e
 \subsection{Full-dataset and Sonoma values}
 \begin{table}[H]
 \centering\small
-\caption{Held-out runs (\fullNHeld{} runs; mean $\pm$ standard deviation of per-run means). G: interpolation; K+RTS: GNSS-only smoother.}
+\caption{Held-out runs (\fullNHeld{} runs; mean $\pm$ standard deviation of per-run means). }
 \label{tab:full}
-\input{tab_full.tex}
+\resizebox{\linewidth}{!}{\input{tab_full.tex}}
 \end{table}
 
 \begin{table}[H]
@@ -411,7 +416,7 @@ Table~\ref{tab:consistency} reports the average position normalized estimation e
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.6\linewidth]{figures/fig_sonoma_map.png}
-\caption{Sonoma Raceway: 1~Hz phone fixes, the K+RTS line for laps 2--7, the corner windows of lap 5, and the OpenStreetMap centerline of a different, shorter layout (not used).}
+\caption{Sonoma Raceway: 1~Hz phone fixes, the \EKR{} line for laps 2--7, the corner windows of lap 5, and the OpenStreetMap centerline of a different, shorter layout (not used).}
 \label{fig:sonomamap}
 \end{figure}
 

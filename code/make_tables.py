@@ -20,7 +20,11 @@ MET = [("rmse_e_out", "Lateral RMSE in outages [m]", 2),
        ("apex_e_mae", "Apex offset error [m]", 2),
        ("apex_v_mae", "Apex speed error [m/s]", 3),
        ("sector_dt_mae", "Sector time error [s]", 3)]
-EST = [("G", "GNSS interp."), ("A", "A"), ("A+RTS", "A+RTS"), ("B", "B"), ("C", "C")]
+EST = [("G", "\\shortstack{GNSS\\\\interpolation}"), ("A", "\\shortstack{A: GNSS/INS\\\\EKF}"),
+       ("A+RTS", "\\shortstack{A: GNSS/INS EKF\\\\+ RTS smoother}"), ("B", "\\shortstack{B: bicycle\\\\EKF}"),
+       ("C", "\\shortstack{C: bicycle EKF\\\\+ RTS smoother}")]
+FULL = {"G": "GNSS interpolation", "A": "A: GNSS/INS EKF", "A+RTS": "A: GNSS/INS EKF + RTS smoother",
+        "B": "B: bicycle EKF", "C": "C: bicycle EKF + RTS smoother"}
 
 
 def pm(d, nd):
@@ -45,7 +49,7 @@ open(f"{TEX}/tab_main.tex", "w").write(
 
 # ---- paired differences
 prow = []
-for pair, lab in [("B-A", "B $-$ A (vehicle model)"), ("C-B", "C $-$ B (smoothing)"), ("C-A", "C $-$ A (total)")]:
+for pair, lab in [("B-A", "bicycle EKF $-$ GNSS/INS EKF (vehicle model)"), ("C-B", "bicycle EKF + RTS smoother $-$ bicycle EKF (smoothing)"), ("C-A", "bicycle EKF + RTS smoother $-$ GNSS/INS EKF (total)")]:
     d = nom["_paired"][pair]
     cells = []
     for m, nd in [("rmse_e_out", 2), ("rmse_s_out", 2), ("apex_e_mae", 2), ("apex_v_mae", 3), ("sector_dt_mae", 3)]:
@@ -74,7 +78,7 @@ for n, lab in ABL:
     abl_md.append(f"| {lab.replace('$', '').replace(chr(92)+'sigma_'+chr(92)+'varepsilon', 'sigma_drift').replace(chr(92)+'tau', 'tau')} | {s['_n_seeds']} | " + " | ".join(c) + " |")
 open(f"{TEX}/tab_ablation.tex", "w").write(
     "\\begin{tabular}{lccccccc}\n\\toprule\n & & \\multicolumn{3}{c}{Outage position RMSE [m]} & \\multicolumn{3}{c}{Apex offset error [m]}\\\\\n"
-    "\\cmidrule(lr){3-5}\\cmidrule(lr){6-8}\nExperiment & Seeds & A & B & C & A & B & C\\\\\n\\midrule\n"
+    "\\cmidrule(lr){3-5}\\cmidrule(lr){6-8}\nExperiment & Seeds & \\shortstack{GNSS/INS\\\\EKF} & \\shortstack{bicycle\\\\EKF} & \\shortstack{bicycle EKF\\\\+ RTS smoother} & \\shortstack{GNSS/INS\\\\EKF} & \\shortstack{bicycle\\\\EKF} & \\shortstack{bicycle EKF\\\\+ RTS smoother}\\\\\n\\midrule\n"
     + "\n".join(arow) + "\n\\bottomrule\n\\end{tabular}\n")
 
 # ---- consistency
@@ -82,7 +86,7 @@ crow = []
 for k in ["A", "A+RTS", "B", "C"]:
     s = nom[k]
     nis = f"{s['nis_mean']['mean']:.2f}" if "nis_mean" in s else "--"
-    crow.append(f"{k} & {s['nees_all']['mean']:.2f} & {s['nees_out']['mean']:.2f} & {nis} \\\\")
+    crow.append(f"{FULL[k]} & {s['nees_all']['mean']:.2f} & {s['nees_out']['mean']:.2f} & {nis} \\\\")
 open(f"{TEX}/tab_consistency.tex", "w").write(
     "\\begin{tabular}{lccc}\n\\toprule\nEstimator & Pos. NEES (run) & Pos. NEES (outages) & GNSS NIS\\\\\n\\midrule\n"
     + "\n".join(crow) + "\n\\bottomrule\n\\end{tabular}\n")

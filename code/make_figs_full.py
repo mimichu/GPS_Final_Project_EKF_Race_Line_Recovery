@@ -12,7 +12,7 @@ RF = os.environ.get("RESULTS_FULL_DIR", os.path.join(HERE, "..", "results_full")
 RS = os.environ.get("RESULTS_SONOMA_DIR", os.path.join(HERE, "..", "results_sonoma"))
 FIGS = os.environ.get("FIGS_DIR", os.path.join(HERE, "..", "figs"))
 REP = os.path.join(HERE, "..", "report")
-from plotstyle import PAL as COL, setup, shadow_bar, legend_patches
+from plotstyle import PAL as COL, LAB, setup, shadow_bar, legend_patches
 setup()
 
 
@@ -40,9 +40,10 @@ def main():
     ax.set_xticks(x); ax.set_xticklabels([r + ("*" if r == dev else "") for r in runs], rotation=60, ha="right", fontsize=11)
     ax.set_ylabel("outage RMSE (s, e) [m]")
     ax.set_title(f"Every Thunderhill run (nominal degradation, {nom['n_seeds']} seeds per run); * = development run")
-    ax.legend(handles=legend_patches(["K+RTS", "A", "A+RTS", "B", "C"]), ncol=5, loc="upper left"); ax.grid(axis="x", visible=False)
     gm = np.mean([nom["per_run"][r]["G"]["rmse_tot_out"] for r in runs])
-    ax.text(0.99, 0.95, f"GNSS interpolation (G): {gm:.1f} m mean, off scale", transform=ax.transAxes, ha="right", va="top", fontsize=12, color=COL["G"])
+    from matplotlib.patches import Patch
+    hs = legend_patches(["K+RTS", "A", "A+RTS", "B", "C"]) + [Patch(facecolor=COL["G"], edgecolor="#1f1f1f", label=f"GNSS interpolation: {gm:.1f} m mean (off scale)")]
+    ax.legend(handles=hs, ncol=3, loc="upper left", fontsize=11); ax.grid(axis="x", visible=False)
     fig.tight_layout(); fig.savefig(f"{FIGS}/fig_full_per_run.png"); plt.close(fig)
 
     # ---- Fig 2: pooled held-out means across the three configurations
@@ -56,10 +57,10 @@ def main():
             sd = [S[c]["pooled_heldout"][k][met]["std"] for c, _ in cfgs]
             shadow_bar(ax, x + (i - 2) * w, m, w, COL[k], label=k, yerr=sd)
         for xi, (c, _) in zip(x, cfgs):
-            ax.text(xi, lim * 0.98, f"G: {S[c]['pooled_heldout']['G'][met]['mean']:.1f} m", ha="center", va="top", fontsize=11, color="#666666")
+            ax.text(xi, lim * 0.985, f"interp.\n{S[c]['pooled_heldout']['G'][met]['mean']:.1f} m", ha="center", va="top", fontsize=10, color="#666666")
         ax.set_xticks(x); ax.set_xticklabels([l for _, l in cfgs], fontsize=12); ax.set_ylabel(lab); ax.grid(axis="x", visible=False)
-    axs[0].legend(handles=legend_patches(["K+RTS", "A", "A+RTS", "B", "C"]), ncol=3, loc="upper left", bbox_to_anchor=(0, 0.9))
-    fig.suptitle(f"{len(held)} held-out Thunderhill runs: mean ± std of per-run means", fontsize=17)
+    axs[0].legend(handles=legend_patches(["K+RTS", "A", "A+RTS", "B", "C"]), ncol=1, loc="upper left", bbox_to_anchor=(0, 0.88), fontsize=10.5)
+    fig.suptitle(f"{len(held)} held-out Thunderhill runs: mean ± std of per-run means (grey: GNSS interpolation, off scale)", fontsize=15)
     fig.tight_layout(); fig.savefig(f"{FIGS}/fig_full_pooled.png"); plt.close(fig)
 
     # ---- LaTeX table: held-out pooled, nominal + 1 Hz
@@ -68,7 +69,7 @@ def main():
     rows = []
     for k in ests:
         a, b, c = (S[n]["pooled_heldout"][k] for n in ("nominal", "random_placement", "rate_1hz"))
-        rows.append(f"{k} & {f(a['rmse_tot_out']['mean'])} $\\pm$ {f(a['rmse_tot_out']['std'])} & {f(a['apex_e_mae']['mean'])} & {f(a['apex_v_mae']['mean'])} & "
+        rows.append(f"{LAB[k]} & {f(a['rmse_tot_out']['mean'])} $\\pm$ {f(a['rmse_tot_out']['std'])} & {f(a['apex_e_mae']['mean'])} & {f(a['apex_v_mae']['mean'])} & "
                     f"{f(b['rmse_tot_out']['mean'])} & {f(c['rmse_tot_out']['mean'])} & {f(c['apex_e_mae']['mean'])} \\\\")
     P = nom["pooled_heldout"]["_paired"]
     tab = ("\\begin{tabular}{lcccccc}\n\\hline\n & \\multicolumn{3}{c}{5 Hz, corner outages} & random & \\multicolumn{2}{c}{1 Hz, corner outages} \\\\\n"
@@ -80,7 +81,7 @@ def main():
     so = json.load(open(os.path.join(RS, "summary_sonoma.json")))
     H = so["holdout"]; L = so["leave_one_out"]
     rows = []
-    for k, lab in (("G", "interpolation (G)"), ("K", "K forward"), ("K+RTS", "K+RTS")):
+    for k, lab in (("G", LAB["G"]), ("K", LAB["K"]), ("K+RTS", LAB["K+RTS"])):
         rows.append(f"{lab} & {f(H['corner'][k]['rmse_tot'])} & {f(H['corner'][k]['rmse_cross'])} & {f(H['corner'][k]['p95_tot'])} & "
                     f"{f(H['random'][k]['rmse_tot'])} & {f(H['random'][k]['rmse_cross'])} & {f(L[k]['tot'])} \\\\")
     tab = ("\\begin{tabular}{lcccccc}\n\\hline\n & \\multicolumn{3}{c}{corner windows (2--4 s)} & \\multicolumn{2}{c}{random windows} & single fix \\\\\n"

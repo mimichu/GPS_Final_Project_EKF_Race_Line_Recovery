@@ -1,6 +1,6 @@
 \begin{tabular}{lccccc}
 \toprule
-Metric & GNSS interp. & A & A+RTS & B & C \\
+Metric & \shortstack{GNSS\\interpolation} & \shortstack{A: GNSS/INS\\EKF} & \shortstack{A: GNSS/INS EKF\\+ RTS smoother} & \shortstack{B: bicycle\\EKF} & \shortstack{C: bicycle EKF\\+ RTS smoother} \\
 \midrule
 Lateral RMSE in outages [m] & 11.22 $\pm$ 1.17 & 1.43 $\pm$ 0.44 & 0.94 $\pm$ 0.27 & 1.26 $\pm$ 0.42 & \textbf{0.77 $\pm$ 0.23} \\
 Along-track RMSE in outages [m] & 10.15 $\pm$ 2.46 & 1.39 $\pm$ 0.46 & 0.97 $\pm$ 0.26 & 1.07 $\pm$ 0.34 & \textbf{0.79 $\pm$ 0.25} \\

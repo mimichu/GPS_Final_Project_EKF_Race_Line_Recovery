@@ -33,7 +33,7 @@ N_SEEDS = 30
 SIG_SPD, SIG_CRS = 0.3, np.deg2rad(2.0)          # assumed receiver speed / course noise
 SCALES = (0.05, 0.1, 0.2, 0.4, 0.71)   # candidates for sigma_pos = scale * reported accuracy
 LAGS = (None, 0.0, 0.2, 0.4, 0.6)      # candidate speed/course latency [s]; None = position only
-from plotstyle import PAL
+from plotstyle import PAL, LAB
 COL = {k: PAL[k] for k in ("G", "K", "K+RTS")}   # shared palette (plotstyle.py)
 
 
@@ -323,7 +323,7 @@ def main():
     if cl is not None:
         ax.plot(cl["x_m"], cl["y_m"], "--", color="#bbbbbb", lw=1.5, label="OSM centerline (shorter layout)")
     ax.plot(F["z"][fm, 0], F["z"][fm, 1], ".", color="k", ms=3, label="1 Hz phone fixes (laps 2-7)")
-    ax.plot(full["K+RTS"]["pE"][fly], full["K+RTS"]["pN"][fly], color=COL["K+RTS"], lw=1.2, label="K+RTS line")
+    ax.plot(full["K+RTS"]["pE"][fly], full["K+RTS"]["pN"][fly], color=COL["K+RTS"], lw=1.2, label=f"{LAB['K+RTS']} line")
     wt = np.array([w["tpk"] for w in wins if w["lap"] == REF])
     ax.plot(np.interp(wt, t, full["K+RTS"]["pE"]), np.interp(wt, t, full["K+RTS"]["pN"]), "o", mfc="none", mec="#e74c3c",
             ms=13, mew=2, label=f"corner windows (|a_y| > 0.8 g), lap {REF}")
@@ -347,7 +347,7 @@ def main():
         mf = (F["t"] > a - 4) & (F["t"] < b + 4)
         for k, ls in (("G", "--"), ("K", "-"), ("K+RTS", "-")):
             ax.plot(est[k]["pE"][mt], est[k]["pN"][mt], ls, color=COL[k], lw=2.5 if k == "K+RTS" else 1.8,
-                    label={"G": "interpolation (G)", "K": "K (forward filter)", "K+RTS": "K+RTS (smoother)"}[k])
+                    label=LAB[k])
         ax.plot(F["z"][mf & keep, 0], F["z"][mf & keep, 1], "o", color="k", ms=7, label="fixes given to the filter")
         ax.plot(F["z"][mf & ~keep, 0], F["z"][mf & ~keep, 1], "o", mfc="none", mec="#e74c3c", ms=10, mew=2.2, label="withheld fixes")
         ax.set_aspect("equal", adjustable="datalim"); ax.grid(alpha=0.3); ax.set_xlabel("East [m]")
@@ -364,14 +364,14 @@ def main():
         ax.set_ylim(0, ymax); ax.set_xlim(-0.55, 2.55)
         for i, k in enumerate(COL):
             vals = [r[k]["rmse_tot"], r[k]["rmse_cross"], r[k]["rmse_along"]]
-            shadow_bar(ax, x + (i - 1) * wd, vals, wd, COL[k], label=k)
+            shadow_bar(ax, x + (i - 1) * wd, vals, wd, COL[k], label=LAB[k])
             for xi, v in zip(x + (i - 1) * wd, vals):
                 ax.text(xi, v + 0.012 * ymax, f"{v:.1f}", ha="center", va="bottom", fontsize=11)
         ax.axhline(res["leave_one_out"]["K+RTS"]["tot"], color="k", ls=":", lw=1.5, zorder=6,
                    label=f"single-fix floor {res['leave_one_out']['K+RTS']['tot']:.1f} m")
         ax.set_xticks(x); ax.set_xticklabels(["total", "cross-track", "along-track"])
         ax.set_title(f"{pl} windows (2-4 s)"); ax.grid(axis="x", visible=False)
-    axs[0].set_ylabel("RMSE to withheld fixes [m]"); axs[1].legend(loc="upper right")
+    axs[0].set_ylabel("RMSE to withheld fixes [m]"); axs[1].legend(loc="upper right", fontsize=11)
     fig.suptitle(f"Sonoma hold-out, laps 3-7, {N_SEEDS} seeds", fontsize=17)
     fig.tight_layout(); fig.savefig(f"{FIGS}/fig_sonoma_holdout_bars.png"); plt.close(fig)
 
@@ -379,13 +379,13 @@ def main():
     for e, l in zip(E["K+RTS"], others):
         axs[0].plot(ref.s, e, lw=1.2, label=f"lap {l}")
     axs[0].set_ylabel(f"offset from lap {REF} [m]"); axs[0].legend(ncol=5, loc="upper right"); axs[0].grid(alpha=0.3)
-    axs[0].set_title("Lap-to-lap line (K+RTS) relative to the reference lap")
-    axs[1].plot(ref.s, E["G"].std(axis=0, ddof=1), color=COL["G"], lw=1.5, label="interpolated fixes (G)")
-    axs[1].plot(ref.s, E["K+RTS"].std(axis=0, ddof=1), color=COL["K+RTS"], lw=2, label="K+RTS")
+    axs[0].set_title(f"Lap-to-lap line ({LAB['K+RTS']}) relative to the reference lap")
+    axs[1].plot(ref.s, E["G"].std(axis=0, ddof=1), color=COL["G"], lw=1.5, label=LAB["G"])
+    axs[1].plot(ref.s, E["K+RTS"].std(axis=0, ddof=1), color=COL["K+RTS"], lw=2, label=LAB["K+RTS"])
     axs[1].fill_between(ref.s, 0, 1, where=corner_s, transform=axs[1].get_xaxis_transform(), color="#e74c3c", alpha=0.12,
                         label="corners (> 0.8 g)")
     axs[1].set_ylabel("spread across laps (1 sigma) [m]"); axs[1].set_xlabel("distance along lap [m]")
-    axs[1].legend(loc="upper right"); axs[1].grid(alpha=0.3); axs[1].set_ylim(0, None)
+    axs[1].legend(loc="upper right", fontsize=11); axs[1].grid(alpha=0.3); axs[1].set_ylim(0, None)
     fig.tight_layout(); fig.savefig(f"{FIGS}/fig_sonoma_lap_spread.png"); plt.close(fig)
     print(json.dumps({k: v for k, v in res.items() if k not in ("holdout", "info")}, indent=1))
 
