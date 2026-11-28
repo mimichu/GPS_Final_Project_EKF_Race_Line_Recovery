@@ -12,7 +12,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get("FIG_DIR", os.path.join(HERE, "..", "figs"))
 RES = os.environ.get("RESULTS_DIR", os.path.join(HERE, "..", "results"))
 os.makedirs(OUT, exist_ok=True)
-COL = dict(T="#1a1a1a", G="#9a9a9a", A="#257de0", B="#f47230", C="#00b894")
+from plotstyle import PAL, setup, shadow_bar
+COL = dict(PAL, T="#1a1a1a")   # shared palette (plotstyle.py); truth in black
 LAB = dict(T="RTK truth", G="GNSS fixes / interp.", A="A: GNSS/INS EKF", B="B: bicycle EKF",
            C="C: B + RTS smoother")
 LS = dict(A="-", B="--", C="-")
@@ -138,11 +139,14 @@ def fig_bars():
         ks = ["A", "B", "C"]
         mu = [s[k][m]["mean"] for k in ks]
         sd = [s[k][m]["std"] for k in ks]
-        bars = ax.bar(ks, mu, yerr=sd, color=[COL[k] for k in ks], capsize=5, width=0.65,
-                      edgecolor="white", linewidth=2)
-        for bb, v in zip(bars, mu):
-            ax.text(bb.get_x() + bb.get_width() / 2, v / 2, (f"{v:.3f}" if v < 0.1 else f"{v:.2f}"), ha="center", va="center",
-                    color="white", fontsize=14, fontweight="bold")
+        ax.set_ylim(0, 1.25 * max(m_ + s_ for m_, s_ in zip(mu, sd)))
+        ax.set_xlim(-0.6, len(ks) - 0.4)
+        for xi, (k, m_, s_) in enumerate(zip(ks, mu, sd)):
+            shadow_bar(ax, xi, m_, 0.65, COL[k], yerr=s_)
+        ax.set_xticks(range(len(ks))); ax.set_xticklabels(ks)
+        for xi, (v, s_) in enumerate(zip(mu, sd)):
+            ax.text(xi, v + s_ + 0.02 * ax.get_ylim()[1], (f"{v:.3f}" if v < 0.1 else f"{v:.2f}"), ha="center", va="bottom",
+                    fontsize=13, fontweight="bold")
         ax.set_title(lab); ax.grid(axis="x", visible=False)
     fig.suptitle(f"Nominal experiment: mean ± std over {s['_n_seeds']} paired seeds "
                  "(A: GNSS/INS EKF, B: bicycle EKF, C: B + RTS)", y=1.12)
@@ -162,11 +166,11 @@ def fig_ablation():
     h = 0.26
     for i, k in enumerate("ABC"):
         v = [json.load(open(f"{RES}/summary_{n}.json"))[k]["rmse_tot_out"]["mean"] for n, _ in names]
-        ax.barh(y + (1 - i) * h, v, height=h, color=COL[k], label=LAB[k], edgecolor="white", linewidth=1)
+        ax.barh(y + (1 - i) * h, v, height=h, color=COL[k], label=LAB[k], edgecolor="#1f1f1f", linewidth=1.2)
     ax.set_yticks(y); ax.set_yticklabels([l for _, l in names])
     ax.set_xlabel("outage position RMSE [m] (mean over seeds)")
     ax.grid(axis="y", visible=False)
-    ax.legend(loc="lower right")
+    ax.legend(loc="upper right")
     fig.savefig(f"{OUT}/fig_ablations.png"); plt.close(fig)
 
 
@@ -185,7 +189,7 @@ def fig_track(seed=0):
         ax.annotate(str(j + 1), (ref.c[i, 1], ref.c[i, 0]), xytext=(5, 6), textcoords="offset points", fontsize=12)
     for j, sb in enumerate(R.EV.sectors):
         i = min(int(sb / ref.ds), len(ref.s) - 1)
-        ax.plot(ref.c[i, 1], ref.c[i, 0], marker="s", color="#257de0", ms=9, zorder=4, label="sector boundary" if j == 0 else None)
+        ax.plot(ref.c[i, 1], ref.c[i, 0], marker="s", color=COL["A+RTS"], ms=9, zorder=4, label="sector boundary" if j == 0 else None)
     ax.plot(T["pN"][0], T["pE"][0], "o", color="#008a17", ms=10, label="start")
     ax.set_aspect("equal"); ax.set_xlabel("North [m]"); ax.set_ylabel("East [m]")
     ax.legend(loc="best", fontsize=10, framealpha=0.95, ncol=2)

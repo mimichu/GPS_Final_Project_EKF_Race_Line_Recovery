@@ -33,7 +33,8 @@ N_SEEDS = 30
 SIG_SPD, SIG_CRS = 0.3, np.deg2rad(2.0)          # assumed receiver speed / course noise
 SCALES = (0.05, 0.1, 0.2, 0.4, 0.71)   # candidates for sigma_pos = scale * reported accuracy
 LAGS = (None, 0.0, 0.2, 0.4, 0.6)      # candidate speed/course latency [s]; None = position only
-COL = {"G": "#9a9a9a", "K": "#a98fc2", "K+RTS": "#e7bf5c"}
+from plotstyle import PAL
+COL = {k: PAL[k] for k in ("G", "K", "K+RTS")}   # shared palette (plotstyle.py)
 
 
 def load_session(path=None):
