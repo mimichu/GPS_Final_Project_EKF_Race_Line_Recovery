@@ -108,3 +108,18 @@ ekf-racing-line-recovery/
   https://purl.stanford.edu/hh613qz0317
 - **TUMFTM Racetrack Database** — Standardized racetrack centerline and track-boundary CSV schema (`s_m, x_m, y_m, psi_rad, kappa_radpm, w_tr_right_m, w_tr_left_m`) adopted for our OSM track extraction and Frenet-frame tooling:  
   https://github.com/TUMFTM/racetrack-database
+
+---
+
+## racing_line/ (Chuer)
+
+`racing_line/` contains Chuer's EKF/RTS racing-line recovery pipeline, imported with its full git history:
+
+- **Filters:** A — GNSS/INS EKF; B — kinematic-bicycle EKF; C — bicycle EKF + RTS smoother; plus the GNSS-only KF used on the Sonoma log.
+- **Experiments** on the full PURL Thunderhill dataset and on the Sonoma smartphone log, with results, figures, and the ION-format report source (`racing_line/report/`).
+
+To reproduce everything (about 30 minutes), place the PURL CSVs as described in [`racing_line/README.md`](racing_line/README.md), then run:
+
+```bash
+bash racing_line/code/run_all.sh
+```
