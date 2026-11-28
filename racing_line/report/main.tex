@@ -290,7 +290,7 @@ The ranking from the development run carries over. The \EC{} has the lowest outa
 
 \section{Application to a Real Smartphone Log at Sonoma Raceway}
 \subsection{Data}
-We also recorded our own session at Sonoma Raceway with a smartphone running RaceChrono: \sonDurMin~min and 8 laps of a \sonLapLen~km layout, peak speed \sonVmax~m/s. The 20~Hz export interpolates between \sonFixes{} native 1~Hz fixes; we keep only the native fixes. The reported accuracy has a median of \sonAccMed~m (95th percentile \sonAccPninetyfive~m). The log has no IMU, steering or wheel-speed channels (its acceleration channels are derived from GNSS), so the \EA, \EB{} and \EC{} cannot run on it, and there is no ground truth. An OpenStreetMap centerline describes a different, shorter layout, so we do not use it.
+We also recorded our own session at Sonoma Raceway with a smartphone running RaceChrono: \sonDurMin~min and 8 laps of a \sonLapLen~km layout, peak speed \sonVmax~m/s. The 20~Hz export interpolates between \sonFixes{} native 1~Hz fixes; we keep only the native fixes. The reported accuracy has a median of \sonAccMed~m (95th percentile \sonAccPninetyfive~m). The log has no IMU, steering or wheel-speed channels (its acceleration channels are derived from GNSS), so the \EA, \EB{} and \EC{} cannot run on it, and there is no ground truth. A telemetry-matched OpenStreetMap centerline (\sonOsmLen~km, \sonOsmFrac\% of flying-lap fixes within 15~m) provides track-boundary context for visualization.
 
 \subsection{Method and evaluation without ground truth}
 We run the \EK{} and the \EKR{} on the native fixes. Two parameters are tuned on laps 1--2 only and then frozen: the measurement noise as \sonScale{} times the reported accuracy, and a \sonLag~s lag of the reported speed and course relative to position, found by comparing them with position differences. Laps 3--7 are used to evaluate with four checks that need no truth. (a) \textit{Withheld-fix prediction}: in each of \sonSeeds{} seeds we remove the real fixes inside 2--4~s windows, either centered on corners (\sonNWin{} windows per seed, found as in Section~4 from the GNSS-derived lateral acceleration) or placed at random, and measure the distance between each estimator's prediction and the withheld fixes. Because the withheld fixes are noisy, this is an upper bound on the error to the true path; leaving out single fixes gives the floor. (b) \textit{Consistency}: the normalized innovation squared of the \EK. (c) \textit{Physical plausibility}: the lateral acceleration implied by each path. (d) \textit{Lap-to-lap repeatability} of the line.
@@ -416,7 +416,7 @@ Table~\ref{tab:consistency} reports the average position normalized estimation e
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.6\linewidth]{figures/fig_sonoma_map.png}
-\caption{Sonoma Raceway: 1~Hz phone fixes, the \EKR{} line for laps 2--7, the corner windows of lap 5, and the OpenStreetMap centerline of a different, shorter layout (not used).}
+\caption{Sonoma Raceway: 1~Hz phone fixes, the \EKR{} line for laps 2--7, the corner windows of lap 5, and the telemetry-matched OpenStreetMap centerline (\sonOsmLen~km) with $\pm 6$~m track limits.}
 \label{fig:sonomamap}
 \end{figure}
 

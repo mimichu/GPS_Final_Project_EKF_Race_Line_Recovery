@@ -43,7 +43,7 @@ ekf-racing-line-recovery/
 ├── src/
 │   ├── data_loader.py                              # Unified loaders (RTK, RaceChrono) [implemented]
 │   ├── track_map.py                                # Telemetry-guided OSM track stitcher [implemented]
-│   ├── degradation.py                              # Empirically calibrated GNSS/IMU degradation [planned]
+│   ├── degradation.py                              # Empirically calibrated GNSS/IMU degradation [implemented]
 │   ├── ekf.py                                      # 6-state kinematic EKF with adaptive R_k [planned]
 │   ├── smoother.py                                 # RTS backward smoother [planned]
 │   ├── frenet.py                                   # Windowed arc-length Frenet projection [planned]
@@ -99,6 +99,17 @@ ekf-racing-line-recovery/
 - **Track A (Estimation & Benchmarking):** Workstreams 2 & 3 — Synthetic degradation engine, 6-state EKF, RTS smoother, and RTK $\text{RMSE}_{\text{pos}}$ validation.
 - **Track B (Data, Geometry & Coaching):** Workstreams 1 & 4 — Unified loaders, OSM track map module, Frenet projection, minimum-curvature optimal line, and visualization/animations.
 - **Sync Point:** Both tracks meet at the **Unified Telemetry Schema** and **TUMFTM Centerline Schema**, then combine for Workstream 5.
+
+---
+
+## Synthetic Degradation Calibration Methodology (`src/degradation.py`)
+
+Rather than using arbitrary flat noise, `calibrate_noise_profile_from_sonoma()` derives key GNSS degradation parameters directly from flying laps (Laps 2–7) of the real Sonoma RaceChrono session (`data/processed/sonoma_20260704_unified.csv`) and its OSM centerline (`data/sonoma_reusable_osm_centerline.csv`):
+
+- **Cornering-dependent accuracy (`acc_intercept_m = 4.36 m`, `acc_ay_slope_m_per_g = 1.00 m/G`, `acc_scatter_m = 1.00 m`):** Linear fit of logged horizontal `accuracy` against $|a_y|/g$ (excluding top 2% outliers).
+- **Correlated multipath drift (`sigma_gm_m = 1.91 m` per axis):** Median lap-to-lap cross-track standard deviation across 187 straight-line 10 m bins ($|\kappa| < 0.0015\text{ rad/m}$).
+- **High-frequency white jitter (`sigma_white_m = 0.17 m` per axis):** Measured from Savitzky-Golay (`window=21`, cubic) position residuals (`0.084 m`) scaled by $2\times$ for RaceChrono's 1 Hz $\to$ 20 Hz interpolation.
+- **Physics & hardware priors:** Configurable `gnss_hz` (5 Hz / 1 Hz), `tau_gm_s = 5.0 s`, `outage_ay_g = 1.5 G`, and consumer smartphone MEMS IMU biases/noise ($b_a = 0.12\text{ m/s}^2$, $b_\omega = 0.008\text{ rad/s}$).
 
 ---
 

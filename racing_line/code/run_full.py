@@ -13,9 +13,14 @@ from multiprocessing import Pool
 import data, degrade, filters, metrics
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.environ.get("PURL_DIR", os.path.join(HERE, "..", "..", "purl_dataset"))
+_DEFAULT_DATA_DIR = (
+    os.path.join(HERE, "..", "..", "data", "ddl_rtk")
+    if os.path.isdir(os.path.join(HERE, "..", "..", "data", "ddl_rtk"))
+    else os.path.join(HERE, "..", "..", "purl_dataset")
+)
+DATA_DIR = os.environ.get("PURL_DIR", _DEFAULT_DATA_DIR)
 OUT = os.environ.get("RESULTS_FULL_DIR", os.path.join(HERE, "..", "results_full"))
-DEV_NAME = "VehicleDynamicsDataset_Nov2023_2023-11.csv"
+DEV_NAMES = ("VehicleDynamicsDataset_Nov2023_2023-11.csv", "2023-11.csv")
 
 CONFIGS = {
     "nominal": dict(seeds=25),                              # 5 Hz, corner outages (as in run_mc)
@@ -26,15 +31,21 @@ CONFIGS = {
 
 def run_id(path):
     b = os.path.basename(path).replace("VehicleDynamicsDataset_", "").replace(".csv", "")
-    mon, rest = b.split("_", 1)            # 'Nov2023', '2023-11_3'
+    if b.startswith(("Nov", "Oct")):
+        mon, rest = b.split("_", 1)        # 'Nov2023', '2023-11_3'
+    else:
+        rest = b                           # '2023-11_3' or '2023-10'
+        mon = "Nov2023" if "-11" in rest else "Oct2023"
     k = rest.split("_")[1] if "_" in rest else "0"
     return f"{mon[:3]}-{int(k):02d}"
 
 
 def discover():
     """All run files, with byte-identical duplicates removed (keeps the first by name)."""
-    files = sorted(glob.glob(os.path.join(DATA_DIR, "**", "VehicleDynamicsDataset_*.csv"), recursive=True),
-                   key=lambda f: (os.path.basename(f).split("_")[1], run_id(f)))
+    files = glob.glob(os.path.join(DATA_DIR, "**", "VehicleDynamicsDataset_*.csv"), recursive=True)
+    if not files:
+        files = glob.glob(os.path.join(DATA_DIR, "**", "2023-*.csv"), recursive=True)
+    files = sorted(files, key=lambda f: (run_id(f)[:3], run_id(f)))
     seen, runs, dups = {}, [], []
     for f in files:
         h = hashlib.md5(open(f, "rb").read()).hexdigest()
@@ -167,7 +178,7 @@ if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     names = sys.argv[1:] or list(CONFIGS)
     runs, dups = discover()
-    dev = [f for f in runs if os.path.basename(f) == DEV_NAME][0]
+    dev = [f for f in runs if os.path.basename(f) in DEV_NAMES][0]
     Rd = prepare(dev)
     veh = data.identify_vehicle(Rd["T"], Rd["S"])
     _init(veh)

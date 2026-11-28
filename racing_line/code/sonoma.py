@@ -21,7 +21,12 @@ import filters
 from degrade import in_intervals
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.environ.get("SONOMA_DIR", os.path.join(HERE, "..", "..", "custom_sonoma_race_data"))
+_DEFAULT_SONOMA_DIR = (
+    os.path.join(HERE, "..", "..", "data")
+    if glob.glob(os.path.join(HERE, "..", "..", "data", "session_*.csv"))
+    else os.path.join(HERE, "..", "..", "custom_sonoma_race_data")
+)
+DATA_DIR = os.environ.get("SONOMA_DIR", _DEFAULT_SONOMA_DIR)
 OUT = os.environ.get("RESULTS_SONOMA_DIR", os.path.join(HERE, "..", "results_sonoma"))
 FIGS = os.environ.get("FIGS_DIR", os.path.join(HERE, "..", "figs"))
 G = 9.81
@@ -309,20 +314,33 @@ def main():
     res["lap_spread_m"]["_ref_lap"] = REF
     res["lap_spread_m"]["_laps"] = others
     res["lap_spread_m"]["_ref_length_m"] = float(ref.L)
-    # OSM centreline check (file shipped with the data)
+    # OSM centreline check (fixed 4.08 km Full Sonoma layout)
     cl_path = os.path.join(DATA_DIR, "sonoma_reusable_osm_centerline.csv")
     cl = pd.read_csv(cl_path) if os.path.exists(cl_path) else None
+    cl_bounds = None
     if cl is not None:
         c = cl[["x_m", "y_m"]].to_numpy()
         d = np.min(np.hypot(F["z"][fm, 0][:, None] - c[None, :, 0], F["z"][fm, 1][:, None] - c[None, :, 1]), axis=1)
         res["osm_centerline"] = dict(length_m=float(cl["s_m"].iloc[-1]), driven_lap_m=float(ref.L),
                                      frac_fixes_within_15m=float(np.mean(d < 15)), max_dist_m=float(d.max()))
+        if {"psi_rad", "w_tr_left_m", "w_tr_right_m"}.issubset(cl.columns):
+            sp, cp = np.sin(cl["psi_rad"].to_numpy()), np.cos(cl["psi_rad"].to_numpy())
+            lx = cl["x_m"].to_numpy() - cl["w_tr_left_m"].to_numpy() * sp
+            ly = cl["y_m"].to_numpy() + cl["w_tr_left_m"].to_numpy() * cp
+            rx = cl["x_m"].to_numpy() + cl["w_tr_right_m"].to_numpy() * sp
+            ry = cl["y_m"].to_numpy() - cl["w_tr_right_m"].to_numpy() * cp
+            cl_bounds = (lx, ly, rx, ry)
     json.dump(res, open(f"{OUT}/summary_sonoma.json", "w"), indent=1)
 
     # ---------------------------------------------------------------- figures
     fig, ax = plt.subplots(figsize=(10, 7.5))
     if cl is not None:
-        ax.plot(cl["x_m"], cl["y_m"], "--", color="#bbbbbb", lw=1.5, label="OSM centerline (shorter layout)")
+        if cl_bounds is not None:
+            lx, ly, rx, ry = cl_bounds
+            ax.plot(lx, ly, "-", color="#cccccc", lw=1.0, zorder=1)
+            ax.plot(rx, ry, "-", color="#cccccc", lw=1.0, zorder=1, label="OSM track limits (±6 m)")
+        ax.plot(cl["x_m"], cl["y_m"], "--", color="#999999", lw=1.2, zorder=1,
+                label=f"OSM centerline ({cl['s_m'].iloc[-1]/1e3:.2f} km)")
     ax.plot(F["z"][fm, 0], F["z"][fm, 1], ".", color="k", ms=3, label="1 Hz phone fixes (laps 2-7)")
     ax.plot(full["K+RTS"]["pE"][fly], full["K+RTS"]["pN"][fly], color=COL["K+RTS"], lw=1.2, label=f"{LAB['K+RTS']} line")
     wt = np.array([w["tpk"] for w in wins if w["lap"] == REF])
@@ -344,6 +362,10 @@ def main():
     fig, axs = plt.subplots(1, 3, figsize=(19, 6.3), gridspec_kw=dict(width_ratios=[1.15, 1, 1]))
     # left panel: where the two windows sit on the whole track
     ov = axs[0]
+    if cl is not None and cl_bounds is not None:
+        lx, ly, rx, ry = cl_bounds
+        ov.plot(lx, ly, "-", color="#d8d8d8", lw=0.9, zorder=0)
+        ov.plot(rx, ry, "-", color="#d8d8d8", lw=0.9, zorder=0, label="OSM track limits")
     ov.plot(full["K+RTS"]["pE"][fly], full["K+RTS"]["pN"][fly], color="#c8c8c8", lw=1.6,
             label=f"{LAB['K+RTS']} line, laps 2-7")
     ov.plot(F["z"][fm, 0], F["z"][fm, 1], ".", color="#777777", ms=2, label="1 Hz phone fixes")
@@ -358,6 +380,14 @@ def main():
         ax.plot(F["z"][mf & keep, 0], F["z"][mf & keep, 1], "o", color="k", ms=7, label="fixes given to the filter")
         ax.plot(F["z"][mf & ~keep, 0], F["z"][mf & ~keep, 1], "o", mfc="none", mec="#e74c3c", ms=10, mew=2.2, label="withheld fixes")
         ax.set_aspect("equal", adjustable="datalim"); ax.grid(alpha=0.3); ax.set_xlabel("East [m]")
+        # Overlay local OSM track boundaries without expanding zoom limits
+        if cl is not None and cl_bounds is not None:
+            xl, yl = ax.get_xlim(), ax.get_ylim()
+            lx, ly, rx, ry = cl_bounds
+            ax.plot(lx, ly, "-", color="#bbbbbb", lw=1.2, zorder=0)
+            ax.plot(rx, ry, "-", color="#bbbbbb", lw=1.2, zorder=0, label="OSM track limits")
+            ax.plot(cl["x_m"], cl["y_m"], ":", color="#cccccc", lw=1.0, zorder=0)
+            ax.set_xlim(xl); ax.set_ylim(yl)
         ax.set_title(f"{tag} lap {int(F['lap'][np.argmin(np.abs(F['t'] - a))])}, {b - a:.1f} s window")
         # mark this window on the overview: the withheld stretch in red plus a labelled box
         mw = (t >= a) & (t <= b)

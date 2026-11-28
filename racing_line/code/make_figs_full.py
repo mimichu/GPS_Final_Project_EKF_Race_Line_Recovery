@@ -169,8 +169,8 @@ def main():
           f"{i['duration_s']/60:.1f} min, 8 laps (laps 2-7 are flying laps of about {so['lap_spread_m']['_ref_length_m']/1000:.2f} km, 125-131 s). "
           f"Reported accuracy median {i['accuracy_m']['median']:.1f} m (P95 {i['accuracy_m']['p95']:.1f} m), v_max {i['v_max']:.1f} m/s. "
           "No IMU, steering or wheel-speed channel (lateral_acc / longitudinal_acc are RaceChrono's GNSS-derived 'calc' channels), so filters A, B and C cannot run; "
-          "the GNSS-only filter K and its smoother K+RTS do. The OSM centerline file shipped with the data is a different, shorter layout "
-          f"({so['osm_centerline']['length_m']/1000:.2f} km vs {so['osm_centerline']['driven_lap_m']/1000:.2f} km driven; only {100*so['osm_centerline']['frac_fixes_within_15m']:.0f}% of fixes within 15 m) and is not used as a reference.\n",
+          "the GNSS-only filter K and its smoother K+RTS do. The telemetry-matched OSM centerline covers the full driven layout "
+          f"({so['osm_centerline']['length_m']/1000:.2f} km vs {so['osm_centerline']['driven_lap_m']/1000:.2f} km driven; {100*so['osm_centerline']['frac_fixes_within_15m']:.1f}% of fixes within 15 m) and provides track-limit context.\n",
           f"Tuning on laps 1-2 only (hold-out criterion): sigma_pos = {i['tuning']['chosen']['sigma_pos_scale']} x reported accuracy, speed/course latency {i['tuning']['chosen']['v_lag_s']} s "
           f"(a cross-check of reported speed and course against position differences shows the receiver's velocity lags its position by about 0.3-0.4 s). "
           f"Everything below is on laps 3-7.\n",
