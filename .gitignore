@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Large local RTK dataset downloads & Windows WSL metadata
+data/ddl_rtk/
+data/VehicleDynamicsDataset_*.csv
+*:Zone.Identifier

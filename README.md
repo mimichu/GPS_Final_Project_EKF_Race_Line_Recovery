@@ -32,9 +32,14 @@ Track geometries follow the **TUMFTM Centerline Schema**:
 ```text
 ekf-racing-line-recovery/
 ├── data/
-│   ├── VehicleDynamicsDataset_Nov2023_2023-11.csv  # 200 Hz Thunderhill West RTK ground truth
-│   ├── session_20260704_160236_sonoma_v3.csv       # Sonoma RaceChrono v3 field log
-│   └── sonoma_reusable_osm_centerline.csv          # Extracted Sonoma Full layout (TUMFTM schema)
+│   ├── processed/                                  # Compact unified-schema CSVs (~5.6x smaller, git-friendly)
+│   │   ├── thunderhill_2023-10_8_unified.csv       # 200 Hz Thunderhill West (~1.9 laps, primary benchmark)
+│   │   ├── thunderhill_2023-10_5_unified.csv       # 200 Hz Thunderhill West (~1.9 laps, cross-validation)
+│   │   └── sonoma_20260704_unified.csv             # 20 Hz Sonoma RaceChrono field log
+│   ├── sonoma_reusable_osm_centerline.csv          # Extracted Sonoma Full layout (TUMFTM schema)
+│   └── ddl_rtk/                                    # Raw 58-column Stanford DDL downloads (gitignored)
+├── scripts/
+│   └── prepare_ddl_data.py                         # Downloads Stanford SDR RTK CSVs & converts to data/processed/
 ├── src/
 │   ├── data_loader.py                              # Unified loaders (RTK, RaceChrono) [implemented]
 │   ├── track_map.py                                # Telemetry-guided OSM track stitcher [implemented]

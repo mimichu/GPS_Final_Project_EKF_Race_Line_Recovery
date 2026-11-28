@@ -162,3 +162,14 @@ def load_ddl_rtk_unified(filepath):
     })
 
     return df_unified, raw
+
+
+def save_unified_csv(df, filepath, float_format='%.6f'):
+    """Save a unified-schema DataFrame to a compact CSV file."""
+    cols = [c for c in UNIFIED_COLUMNS + ['s_m', 'lap_number', 've', 'vn'] if c in df.columns]
+    df[cols].to_csv(filepath, index=False, float_format=float_format)
+
+
+def load_unified_csv(filepath):
+    """Load a preprocessed unified-schema CSV file."""
+    return pd.read_csv(filepath)
