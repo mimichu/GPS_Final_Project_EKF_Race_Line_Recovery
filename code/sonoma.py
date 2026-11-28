@@ -212,6 +212,7 @@ def main():
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    from matplotlib.patches import Rectangle
     from plotstyle import setup, shadow_bar
     setup()
     os.makedirs(OUT, exist_ok=True); os.makedirs(FIGS, exist_ok=True)
@@ -340,8 +341,14 @@ def main():
     errs = [np.max(np.hypot(est["G"]["pE"][idx[in_intervals(F["t"], [i])]] - F["z"][in_intervals(F["t"], [i]), 0],
                             est["G"]["pN"][idx[in_intervals(F["t"], [i])]] - F["z"][in_intervals(F["t"], [i]), 1])) for i in iv]
     pick = np.argsort(errs)[[-1, len(errs) // 2]]
-    fig, axs = plt.subplots(1, 2, figsize=(13, 6))
-    for ax, j in zip(axs, pick):
+    fig, axs = plt.subplots(1, 3, figsize=(19, 6.3), gridspec_kw=dict(width_ratios=[1.15, 1, 1]))
+    # left panel: where the two windows sit on the whole track
+    ov = axs[0]
+    ov.plot(full["K+RTS"]["pE"][fly], full["K+RTS"]["pN"][fly], color="#c8c8c8", lw=1.6,
+            label=f"{LAB['K+RTS']} line, laps 2-7")
+    ov.plot(F["z"][fm, 0], F["z"][fm, 1], ".", color="#777777", ms=2, label="1 Hz phone fixes")
+    tags = ["(a)", "(b)"]
+    for ax, j, tag in zip(axs[1:], pick, tags):
         a, b = iv[j]
         mt = (t > a - 4) & (t < b + 4)
         mf = (F["t"] > a - 4) & (F["t"] < b + 4)
@@ -351,8 +358,20 @@ def main():
         ax.plot(F["z"][mf & keep, 0], F["z"][mf & keep, 1], "o", color="k", ms=7, label="fixes given to the filter")
         ax.plot(F["z"][mf & ~keep, 0], F["z"][mf & ~keep, 1], "o", mfc="none", mec="#e74c3c", ms=10, mew=2.2, label="withheld fixes")
         ax.set_aspect("equal", adjustable="datalim"); ax.grid(alpha=0.3); ax.set_xlabel("East [m]")
-        ax.set_title(f"lap {int(F['lap'][np.argmin(np.abs(F['t'] - a))])}, {b - a:.1f} s window")
-    axs[0].set_ylabel("North [m]"); axs[0].legend(loc="best")
+        ax.set_title(f"{tag} lap {int(F['lap'][np.argmin(np.abs(F['t'] - a))])}, {b - a:.1f} s window")
+        # mark this window on the overview: the withheld stretch in red plus a labelled box
+        mw = (t >= a) & (t <= b)
+        ov.plot(full["K+RTS"]["pE"][mw], full["K+RTS"]["pN"][mw], color="#e74c3c", lw=5, solid_capstyle="round")
+        xE, xN = est["K+RTS"]["pE"][mt], est["K+RTS"]["pN"][mt]
+        pad = 40
+        x0, y0, x1, y1 = xE.min() - pad, xN.min() - pad, xE.max() + pad, xN.max() + pad
+        ov.add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, fill=False, ec="#1f1f1f", lw=1.6, ls="--", zorder=4))
+        ov.annotate(tag, (x1, y1), xytext=(4, 2), textcoords="offset points", ha="left", va="bottom",
+                    fontsize=14, fontweight="bold", color="#1f1f1f")
+    ov.plot([], [], color="#e74c3c", lw=5, label="withheld windows (a), (b)")
+    ov.set_aspect("equal"); ov.grid(alpha=0.3); ov.set_xlabel("East [m]"); ov.set_ylabel("North [m]")
+    ov.set_title("whole track: where the windows are"); ov.legend(loc="lower left", fontsize=10.5)
+    axs[1].set_ylabel("North [m]"); axs[1].legend(loc="best")
     fig.suptitle("Sonoma hold-out: predicting withheld phone fixes in a corner", fontsize=17)
     fig.tight_layout(); fig.savefig(f"{FIGS}/fig_sonoma_holdout_corner.png"); plt.close(fig)
 
