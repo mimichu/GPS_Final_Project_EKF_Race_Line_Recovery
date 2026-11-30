@@ -132,12 +132,18 @@ def load_raw_session(session_dir):
     gps_pos = read_bin(d / "channel_1_100_0_3_1", "ii")
     gps_lat = [p[0] / 6_000_000.0 for p in gps_pos]
     gps_lon = [p[1] / 6_000_000.0 for p in gps_pos]
-    gps_spd = [x / 1000.0 for x in read_bin(d / "channel_1_100_0_4_0", "i")]
-    gps_alt = [x / 1000.0 for x in read_bin(d / "channel_1_100_0_5_0", "i")]
-    gps_brg = [x / 1000.0 for x in read_bin(d / "channel_1_100_0_6_0", "i")]
-    gps_sat = read_bin(d / "channel_1_100_0_30002_0", "i")
-    gps_fix = read_bin(d / "channel_1_100_0_30003_0", "i")
-    gps_acc = [x / 1000.0 for x in read_bin(d / "channel_1_100_0_30007_0", "i")]
+    def _decode_i32(path, scale=1000.0):
+        return [
+            float("nan") if x in (2147483647, -2147483648) else x / scale
+            for x in read_bin(path, "i")
+        ]
+
+    gps_spd = _decode_i32(d / "channel_1_100_0_4_0", 1000.0)
+    gps_alt = _decode_i32(d / "channel_1_100_0_5_0", 1000.0)
+    gps_brg = _decode_i32(d / "channel_1_100_0_6_0", 1000.0)
+    gps_sat = _decode_i32(d / "channel_1_100_0_30002_0", 1.0)
+    gps_fix = _decode_i32(d / "channel_1_100_0_30003_0", 1.0)
+    gps_acc = _decode_i32(d / "channel_1_100_0_30007_0", 1000.0)
 
     # Compute GPS update rate [Hz] per epoch
     gps_rate = [None] * len(gps_t)
@@ -400,6 +406,38 @@ def fmt_num(val, ndigits=5):
     return s
 
 
+def compute_gps_kinematics(gps):
+    """Compute GPS-derived (ax_mps2, ay_mps2, yaw_rate_radps) at native GPS epochs
+    for GPS-only sessions (matching load_gnsslogger_fixes / RaceChrono calc convention)."""
+    t_ms = gps["t_ms"]
+    spd = gps["spd"]
+    brg = gps["brg"]
+    n = len(t_ms)
+    ax = [0.0] * n
+    ay = [0.0] * n
+    yr = [0.0] * n
+    for i in range(n):
+        i0 = max(0, i - 1)
+        i1 = min(n - 1, i + 1)
+        dt = (t_ms[i1] - t_ms[i0]) / 1000.0
+        if dt <= 0.0:
+            continue
+        if not (math.isnan(spd[i0]) or math.isnan(spd[i1])):
+            ax[i] = (spd[i1] - spd[i0]) / dt
+        if math.isnan(brg[i0]) or math.isnan(brg[i1]) or math.isnan(spd[i]):
+            yr[i] = float("nan")
+            ay[i] = float("nan")
+            continue
+        db = brg[i1] - brg[i0]
+        while db > 180.0:
+            db -= 360.0
+        while db < -180.0:
+            db += 360.0
+        yr[i] = -math.radians(db) / dt  # CCW positive
+        ay[i] = spd[i] * yr[i]
+    return ax, ay, yr
+
+
 def export_racechrono_v3_csv(data, cal_table, out_path, hz=20):
     """Write a RaceChrono Format 3 CSV matching `session_20260704_160236_sonoma_v3.csv`,
     extended with raw 3-axis IMU channels when present."""
@@ -411,6 +449,7 @@ def export_racechrono_v3_csv(data, cal_table, out_path, hz=20):
     has_imu = acc is not None and gyr is not None
     has_mag = mag is not None
     laps = meta.get("laps", [])
+    gps_ax, gps_ay, gps_yr = compute_gps_kinematics(gps) if not has_imu else (None, None, None)
 
     t0_ms = gps["t_ms"][0]
     created_dt = datetime.datetime.fromtimestamp(
@@ -535,6 +574,11 @@ def export_racechrono_v3_csv(data, cal_table, out_path, hz=20):
                     lat_acc_g = dot3(cal["u_left"], kin) / G0
                     comb_acc_g = math.hypot(lat_acc_g, lon_acc_g)
                     lean_deg = -math.degrees(math.atan(lat_acc_g))
+            else:
+                lon_acc_g = interp_linear(gps["t_ms"], gps_ax, t_ms) / G0
+                lat_acc_g = interp_linear(gps["t_ms"], gps_ay, t_ms) / G0
+                comb_acc_g = math.hypot(lat_acc_g, lon_acc_g)
+                lean_deg = -math.degrees(math.atan(lat_acc_g))
 
             if has_mag:
                 mx, my, mz = boxcar_mean_3(
@@ -564,6 +608,7 @@ def export_unified_csv(data, cal_table, out_path, origin_lla, hz=20):
     gyr = data["gyr"]
     has_imu = acc is not None and gyr is not None and len(cal_table) > 0
     laps = data["meta"].get("laps", [])
+    gps_ax, gps_ay, gps_yr = compute_gps_kinematics(gps) if not has_imu else (None, None, None)
 
     enu = LocalENU(*origin_lla)
     t0_ms = gps["t_ms"][0]
@@ -581,8 +626,13 @@ def export_unified_csv(data, cal_table, out_path, origin_lla, hz=20):
 
             vx = interp_linear(gps["t_ms"], gps["spd"], t_ms)
             vy = 0.0
-            brg_rad = math.radians(interp_zoh(gps["t_ms"], gps["brg"], t_ms))
-            psi = math.atan2(math.cos(brg_rad), math.sin(brg_rad))
+            brg_deg = interp_zoh(gps["t_ms"], gps["brg"], t_ms)
+            if brg_deg is None or math.isnan(brg_deg):
+                psi_s = ""
+            else:
+                brg_rad = math.radians(brg_deg)
+                psi = math.atan2(math.cos(brg_rad), math.sin(brg_rad))
+                psi_s = f"{psi:.6f}"
             acc_m = interp_linear(gps["t_ms"], gps["acc"], t_ms)
             lap = lap_number_at(laps, t_ms)
 
@@ -594,15 +644,17 @@ def export_unified_csv(data, cal_table, out_path, origin_lla, hz=20):
                 ax = dot3(cal["u_fwd"], kin)
                 ay = dot3(cal["u_left"], kin)
                 yaw_rate = dot3(cal["u_up"], tuple(math.radians(v) for v in m_gyr)) - cal["b_gz_radps"]
-                ax_s = f"{ax:.6f}"
-                ay_s = f"{ay:.6f}"
-                yr_s = f"{yaw_rate:.6f}"
             else:
-                ax_s = ay_s = yr_s = ""
+                ax = interp_linear(gps["t_ms"], gps_ax, t_ms)
+                ay = interp_linear(gps["t_ms"], gps_ay, t_ms)
+                yaw_rate = interp_linear(gps["t_ms"], gps_yr, t_ms)
+            ax_s = "" if math.isnan(ax) else f"{ax:.6f}"
+            ay_s = "" if math.isnan(ay) else f"{ay:.6f}"
+            yr_s = "" if math.isnan(yaw_rate) else f"{yaw_rate:.6f}"
 
             lap_s = "" if lap is None else f"{float(lap):.6f}"
             f.write(
-                f"{t_s:.6f},{pos_e:.6f},{pos_n:.6f},{vx:.6f},{vy:.6f},{psi:.6f},"
+                f"{t_s:.6f},{pos_e:.6f},{pos_n:.6f},{vx:.6f},{vy:.6f},{psi_s},"
                 f"{ax_s},{ay_s},{yr_s},{acc_m:.6f},{lap_s}\n"
             )
 

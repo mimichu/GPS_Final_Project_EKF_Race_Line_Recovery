@@ -42,29 +42,34 @@ def rts(store, wrap_idx=None):
 def ekf_A(t, S, gn, p, t_init=8.0, drift_states=False, store=False):
     """x = [pE, pN, vE, vN, psi, bax, bay, bg] (+ [eE, eN] if drift_states).
     IMU (a_x, a_y, w_z) drives the time update; GNSS position fixes the measurement update."""
+    dt = float(t[1] - t[0])
     nx = 10 if drift_states else 8
-    k0, p0, v0 = _init_from_gnss(gn, t, t_init)
+    k0, p0, v0 = _init_from_gnss(gn, t, t_init, dt=dt)
     x = np.zeros(nx)
     x[0:2], x[2:4], x[4] = p0, v0, np.arctan2(v0[1], v0[0])
     P = np.diag([3.0, 3.0, 1.0, 1.0, np.deg2rad(5), 0.1, 0.1, np.deg2rad(0.5)] +
                 ([p["sigma_gm"]] * 2 if drift_states else [])) ** 2
+    sig_ax = float(p.get("sig_ax", SIG_AX))
+    sig_ay = float(p.get("sig_ay", SIG_AY))
+    sig_wz = float(p.get("sig_wz", SIG_WZ))
     q = np.zeros(nx)
-    q[2:4] = (np.hypot(SIG_AX, SIG_AY) / np.sqrt(2) * DT) ** 2 * 1.5
-    q[4] = (SIG_WZ * DT) ** 2 * 2
-    q[5:7] = (2e-3) ** 2 * DT
-    q[7] = (np.deg2rad(0.01)) ** 2 * DT
+    q[2:4] = (np.hypot(sig_ax, sig_ay) / np.sqrt(2) * dt) ** 2 * 1.5
+    q[4] = (sig_wz * dt) ** 2 * 2
+    q[5:7] = (float(p.get("q_ba", 2e-3))) ** 2 * dt
+    q[7] = (float(p.get("q_bg", np.deg2rad(0.01)))) ** 2 * dt
     phi = 1.0
     if drift_states:
-        phi = np.exp(-DT / p["tau_gm"])
+        phi = np.exp(-dt / p["tau_gm"])
         q[8:10] = p["sigma_gm"] ** 2 * (1 - phi ** 2)
-        Rg = np.eye(2) * p["sigma_w"] ** 2
+        Rg_default = np.eye(2) * p["sigma_w"] ** 2
         H = np.zeros((2, nx)); H[:, 0:2] = np.eye(2); H[:, 8:10] = np.eye(2)
     else:
-        Rg = np.eye(2) * (p["sigma_gm"] ** 2 + p["sigma_w"] ** 2)
+        Rg_default = np.eye(2) * (p.get("sigma_gm", 0.0) ** 2 + p.get("sigma_w", 0.0) ** 2)
         H = np.zeros((2, nx)); H[:, 0:2] = np.eye(2)
     Q = np.diag(q)
     N = len(t)
-    gmap = {int(i): z for i, z in zip(gn["idx"], gn["z"])}
+    gi = {int(i): j for j, i in enumerate(gn["idx"])}
+    has_sig_pos = "sig_pos" in gn
     xs = np.full((N, nx), np.nan)
     Ps = np.full((N, nx), np.nan)
     P2 = np.full((N, 2, 2), np.nan)
@@ -82,18 +87,18 @@ def ekf_A(t, S, gn, p, t_init=8.0, drift_states=False, store=False):
             dR = np.array([[-s, -c], [c, -s]])
             an = Rm @ ab
             F = np.eye(nx)
-            F[0:2, 2:4] = np.eye(2) * DT
-            F[0:2, 4] = 0.5 * DT ** 2 * (dR @ ab)
-            F[2:4, 4] = DT * (dR @ ab)
-            F[0:2, 5:7] = -0.5 * DT ** 2 * Rm
-            F[2:4, 5:7] = -DT * Rm
-            F[4, 7] = -DT
+            F[0:2, 2:4] = np.eye(2) * dt
+            F[0:2, 4] = 0.5 * dt ** 2 * (dR @ ab)
+            F[2:4, 4] = dt * (dR @ ab)
+            F[0:2, 5:7] = -0.5 * dt ** 2 * Rm
+            F[2:4, 5:7] = -dt * Rm
+            F[4, 7] = -dt
             if drift_states:
                 F[8, 8] = F[9, 9] = phi
             x = x.copy()
-            x[0:2] += x[2:4] * DT + 0.5 * an * DT ** 2
-            x[2:4] += an * DT
-            x[4] += (S["wz"][k - 1] - x[7]) * DT
+            x[0:2] += x[2:4] * dt + 0.5 * an * dt ** 2
+            x[2:4] += an * dt
+            x[4] += (S["wz"][k - 1] - x[7]) * dt
             if drift_states:
                 x[8:10] *= phi
             P = F @ P @ F.T + Q
@@ -101,8 +106,10 @@ def ekf_A(t, S, gn, p, t_init=8.0, drift_states=False, store=False):
                 st["F"][k - k0 - 1] = F
         if store:
             st["xp"][k - k0], st["Pp"][k - k0] = x, P
-        if k in gmap:
-            y = gmap[k] - H @ x
+        if k in gi:
+            j = gi[k]
+            Rg = np.eye(2) * (float(gn["sig_pos"][j]) ** 2) if (has_sig_pos and not drift_states) else Rg_default
+            y = gn["z"][j] - H @ x
             Sm = H @ P @ H.T + Rg
             K = P @ H.T @ np.linalg.inv(Sm)
             x = x + K @ y

@@ -113,6 +113,112 @@ def load_racechrono_v3(filepath):
     return df, (lat0, lon0)
 
 
+def load_gnsslogger_fixes(filepath, provider='GPS', track_origin=None):
+    """Load Android GnssLogger `Fix` records into the unified telemetry schema.
+
+    Parameters
+    ----------
+    filepath : str or Path
+        Path to a raw or trimmed Android GnssLogger `.txt` log file.
+    provider : str or None, default 'GPS'
+        Fix provider to filter on (e.g. 'GPS', 'FLP'). Pass None to keep all providers.
+    track_origin : tuple[float, float] or None, default None
+        Optional `(lat0, lon0)` WGS84 origin for the local ENU frame. When None,
+        uses the first valid fix in `filepath`.
+
+    Returns
+    -------
+    df : pd.DataFrame
+        DataFrame with unified telemetry columns plus `'unix_time_ms'`,
+        `'latitude'`, `'longitude'`, `'altitude'`, and `'bearing'`.
+    track_origin : tuple[float, float]
+        `(lat0, lon0)` WGS84 origin used for the local ENU projection.
+    """
+    def _to_float(val):
+        try:
+            return float(val) if val != '' else np.nan
+        except ValueError:
+            return np.nan
+
+    rows = []
+    with open(filepath, 'r', errors='ignore') as f:
+        for line in f:
+            if not line.startswith('Fix,'):
+                continue
+            parts = line.strip().split(',')
+            if len(parts) < 9:
+                continue
+            if provider is not None and parts[1] != provider:
+                continue
+            lat = _to_float(parts[2])
+            lon = _to_float(parts[3])
+            unix_ms = _to_float(parts[8])
+            if np.isnan(lat) or np.isnan(lon) or np.isnan(unix_ms):
+                continue
+            rows.append({
+                'unix_time_ms': unix_ms,
+                'latitude': lat,
+                'longitude': lon,
+                'altitude': _to_float(parts[4]),
+                'vx': _to_float(parts[5]),
+                'accuracy': _to_float(parts[6]),
+                'bearing': _to_float(parts[7]),
+            })
+
+    if not rows:
+        raise ValueError(f"No Fix records (provider={provider!r}) found in {filepath}.")
+
+    df = pd.DataFrame(rows)
+    df = df.sort_values('unix_time_ms').drop_duplicates(subset=['unix_time_ms'], keep='first').reset_index(drop=True)
+
+    df['time'] = (df['unix_time_ms'] - df['unix_time_ms'].iloc[0]) / 1000.0
+    df['vy'] = 0.0
+
+    if track_origin is not None:
+        lat0, lon0 = float(track_origin[0]), float(track_origin[1])
+    else:
+        lat0 = float(df['latitude'].iloc[0])
+        lon0 = float(df['longitude'].iloc[0])
+
+    local_coord = LocalCoord.from_geodetic(np.array([[lat0, lon0, 0.0]]))
+    lla_array = np.column_stack((
+        df['latitude'].values,
+        df['longitude'].values,
+        df['altitude'].fillna(0.0).values,
+    ))
+    ned = local_coord.geodetic_to_ned(lla_array)
+    df['pos_E'] = ned[:, 1]
+    df['pos_N'] = ned[:, 0]
+
+    # Bearing (deg CW from North) -> ENU heading psi (rad CCW from East)
+    bearing_rad = np.radians(df['bearing'].values)
+    psi_enu = np.where(
+        np.isfinite(bearing_rad),
+        np.arctan2(np.cos(bearing_rad), np.sin(bearing_rad)),
+        np.nan,
+    )
+    df['psi'] = psi_enu
+
+    # Longitudinal acceleration from speed gradient
+    valid_v = df['time'].notna() & df['vx'].notna()
+    ax = np.full(len(df), np.nan)
+    if valid_v.sum() > 1:
+        ax[valid_v.values] = np.gradient(df.loc[valid_v, 'vx'].values, df.loc[valid_v, 'time'].values)
+    df['ax'] = ax
+
+    # Yaw rate from unwrapped ENU heading gradient; lateral acceleration ay = vx * yaw_rate
+    valid_psi = df['time'].notna() & df['psi'].notna()
+    yaw_rate = np.full(len(df), np.nan)
+    if valid_psi.sum() > 1:
+        t_vals = df.loc[valid_psi, 'time'].values
+        psi_unwrapped = np.unwrap(df.loc[valid_psi, 'psi'].values)
+        yaw_rate[valid_psi.values] = np.gradient(psi_unwrapped, t_vals)
+    df['yaw_rate'] = yaw_rate
+    df['ay'] = df['vx'].values * yaw_rate
+
+    return df, (lat0, lon0)
+
+
 def load_ddl_rtk_unified(filepath):
     """Load a Stanford DDL 200 Hz RTK-GPS CSV into the unified telemetry schema.
 
