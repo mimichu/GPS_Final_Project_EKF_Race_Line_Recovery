@@ -8,6 +8,18 @@ Consumer-grade motorsport telemetry (1–20 Hz smartphone GNSS/IMU loggers) suff
 
 ---
 
+## Datasets & Evaluation Roles
+
+| Dataset / Track | Hardware & Sensors | Sessions & Laps | Files in Repo | How We Use It |
+| :--- | :--- | :--- | :--- | :--- |
+| **Thunderhill West** (Stanford DDL) | 200 Hz RTK-GPS (~6 mm), IMU, CAN steering/wheel speed | 20+ runs (~1.9 laps each) | `data/processed/thunderhill_2023-10_{5,8}_unified.csv` (full set via `scripts/prepare_ddl_data.py`) | **Exact ground-truth benchmark:** synthetically degraded to consumer GNSS/IMU to score `G`, `K`, `K+RTS`, `A`, `A+RTS`, `B`, `C` in exact RMSE & ablations (`run_mc.py`, `run_full.py`, `thunderhill.ipynb`). |
+| **Sonoma Raceway** | **Google Pixel 10 Pro** — RaceChrono (1 Hz GPS resampled to 20 Hz, no IMU) | 1 session (8 laps, 6 flying) | `data/session_20260704_160236_sonoma_v3.csv`, `data/processed/sonoma_20260704_unified.csv`, `data/sonoma_reusable_osm_centerline.csv` | **GPS-only smartphone baseline & noise calibration:** calibrates synthetic degradation parameters in `src/degradation.py` and validates GNSS-only `K+RTS` via corner/random hold-outs & lap repeatability (`sonoma.py`, `sonoma.ipynb`). |
+| **Laguna Seca — RaceChrono (Phone 1)** | **Google Pixel 11 Pro** — RaceChrono (1 Hz dual-band multi-constellation GNSS + ~50 Hz 3-axis Accel/Gyro/Mag, calibrated to 20 Hz body frame) | 4 sessions (`1000`, `1117`, `1347`, `1501`; 29 timed laps; 3 rigid + `1117` mount-shift) | `data/session_20261128_{1000,1117,1347,1501}_laguna_seca_v3.csv`, `data/processed/laguna_seca_rc_{1000,1117,1347,1501}_unified.csv`, `data/laguna_seca_osm_centerline.csv` | **Real smartphone GNSS+IMU validation:** tests `A` and `A+RTS` vs. GNSS-only `K` and `K+RTS` on real cornering dropouts, lap-to-lap repeatability, and an IMU mount-shift stress test (`1117`) (`laguna_seca.py`, `laguna_seca.ipynb`). |
+| **Laguna Seca — GnssLogger (Phone 2)** | **OnePlus 5T** (Qualcomm Snapdragon 835, L1-only) — Android `GnssLogger` (1 Hz GPS `Fix` + `Raw` + `Status` C/N0/elevation) | 3 sessions (`11:17`, `13:46`, `16:33`) | `data/laguna_seca_trimmed/gnss_log_*.txt`, `data/processed/laguna_seca_s{1,2,3}_unified.csv` | **Independent two-phone cross-validation & signal diagnostics:** overlaps Phone 1 on `1117` and `1347` to quantify real-world inter-receiver cornering dispersion without RTK, plus raw satellite `C/N0`/elevation diagnostics (`laguna_seca.py`, `laguna_seca.ipynb`). |
+| **Laguna Seca — OnePlus 5T RaceChrono (`1634`)** | **OnePlus 5T** — RaceChrono (1 Hz L1-only GPS, no IMU) | 1 session (10 timed laps, matches GnssLogger S3) | `data/session_20261128_1634_laguna_seca_v3.csv`, `data/processed/laguna_seca_rc_1634_unified.csv` | **Session 3 lap timing & decoder verification:** supplies exact start/finish `lap_number` boundaries for the high-multipath Session 3 and verifies the binary `.rcz` decoder against raw Android `GnssLogger` fixes (`6.8 mm` median agreement). |
+
+---
+
 ## Core Architecture & Shared Interfaces
 
 All datasets—regardless of track or logger—map into a single **Unified Telemetry Schema** so downstream estimation and coaching modules are 100% reusable:
@@ -36,10 +48,10 @@ ekf-racing-line-recovery/
 │   │   ├── thunderhill_2023-10_8_unified.csv       # 200 Hz Thunderhill West (~1.9 laps, primary benchmark)
 │   │   ├── thunderhill_2023-10_5_unified.csv       # 200 Hz Thunderhill West (~1.9 laps, cross-validation)
 │   │   ├── sonoma_20260704_unified.csv             # 20 Hz Sonoma RaceChrono GPS-only field log
-│   │   ├── laguna_seca_rc_{1000,1117,1347,1501}_unified.csv # 20 Hz Laguna Seca RaceChrono (1 Hz GPS + 50 Hz IMU)
+│   │   ├── laguna_seca_rc_{1000,1117,1347,1501}_unified.csv # 20 Hz Laguna Seca Pixel 11 Pro RaceChrono (1 Hz GPS + 50 Hz IMU)
 │   │   ├── laguna_seca_rc_1634_unified.csv         # 20 Hz Laguna Seca OnePlus 5T RaceChrono (10 timed laps, GPS-only)
-│   │   └── laguna_seca_s{1,2,3}_unified.csv        # 1 Hz Laguna Seca Android GnssLogger sessions
-│   ├── laguna_seca_trimmed/                        # Trimmed Android GnssLogger logs (Fix + Raw + Status C/N0)
+│   │   └── laguna_seca_s{1,2,3}_unified.csv        # 1 Hz Laguna Seca OnePlus 5T Android GnssLogger sessions
+│   ├── laguna_seca_trimmed/                        # Trimmed OnePlus 5T Android GnssLogger logs (Fix + Raw + Status C/N0)
 │   ├── session_*_v3.csv                            # RaceChrono Format 3 CSVs (Sonoma + 5 Laguna Seca sessions)
 │   ├── sonoma_reusable_osm_centerline.csv          # Extracted Sonoma Full layout (TUMFTM schema)
 │   ├── laguna_seca_osm_centerline.csv              # Extracted Laguna Seca 3.60 km layout (TUMFTM schema)
@@ -153,7 +165,7 @@ Across 3 rigidly mounted RaceChrono sessions (`1000`, `1347`, `1501`; 2–4 s co
 | **Corner — Cross-Track RMSE** | 17.93 m | 22.13 m | **6.31 m** | 1.85 m | **1.22 m** (-34% vs. `K+RTS`) |
 | **Random — Total RMSE** | 10.80 m | 18.54 m | **5.77 m** | 1.33 m | **1.34 m** |
 
-- **Two-phone cross-validation (`1117` & `1347`):** Comparing Phone 1 (RaceChrono) against an independent second phone (OnePlus 5T running `GnssLogger`) at matching whole-second GPS epochs shows cross-track disagreement jumping ~60% from straights (`2.53 m` RMS) to high-G corners (`4.12 m` RMS), directly confirming cornering GNSS degradation on real hardware.
+- **Two-phone cross-validation (`1117` & `1347`):** Comparing Phone 1 (Google Pixel 11 Pro running RaceChrono) against Phone 2 (OnePlus 5T running `GnssLogger`) at matching whole-second GPS epochs shows cross-track disagreement jumping ~60% from straights (`2.53 m` RMS) to high-G corners (`4.12 m` RMS), directly confirming cornering GNSS degradation on real hardware.
 - **Mount-shift stress test (`1117`, phone shifted laps 4–7):** Forward `A` degrades (`8.14 -> 13.89 m`, still 2.1x better than `K = 29.21 m`), while `A+RTS` (`2.34 m`) still outperforms `K+RTS` (`2.61 m`).
 
 To reproduce the Thunderhill/Sonoma pipeline (about 30 minutes) and Laguna Seca evaluation:
