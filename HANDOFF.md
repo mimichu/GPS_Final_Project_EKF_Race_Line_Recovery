@@ -1,7 +1,7 @@
 # Project Handoff — EKF Trajectory Denoising & Racing Line Recovery (AA 272)
 
 **Repository:** `ekf-racing-line-recovery`  
-**Last Updated:** 2026-11-30  
+**Last Updated:** 2026-12-01  
 
 This document captures the current state of the repository, all datasets and hardware collected, completed code/experiments, key quantitative findings, known caveats, and recommended next steps so any contributor or new session can pick up immediately.
 
@@ -47,7 +47,8 @@ Consumer-grade smartphone motorsport telemetry (1 Hz GNSS + MEMS IMU) suffers fr
   - Supports both IMU-equipped sessions (`1000`, `1117`, `1347`, `1501`) and GPS-only sessions (`1634`), outputting both RaceChrono v3 CSVs (`data/session_*_v3.csv`) and unified CSVs (`data/processed/laguna_seca_rc_*_unified.csv`).
 - **`src/data_loader.py`:**
   - Restored missing `load_gnsslogger_fixes(filepath, provider='GPS', track_origin=None)` (matching `laguna_seca_s*_unified.csv` to 6 decimal places) so `laguna_seca.ipynb` and `scripts/trim_gnsslogger.py` run cleanly.
-- **`.gitignore`:** Added `data/session_*/` so raw binary folders stay local while exported CSVs remain tracked.
+- **`.gitignore`:** Ignores raw binary RaceChrono folders (`data/session_*/`), raw 58-column DDL RTK downloads (`data/ddl_rtk/`, `data/VehicleDynamicsDataset_*.csv`), untrimmed `GnssLogger` logs (`data/gnss_log_*.txt`), `.DS_Store`, and WSL `*:Zone.Identifier` files while keeping exported/trimmed CSVs tracked.
+- **OSM Centerlines (`src/track_map.py`):** Telemetry-guided OSM stitcher extracted both `data/sonoma_reusable_osm_centerline.csv` (`4.08 km`, `99.3%` of Sonoma flying-lap fixes within 15 m, replacing the old `3.10 km` / `66%` layout in `racing_line/code/sonoma.py` and `report/main.tex`) and `data/laguna_seca_osm_centerline.csv` (`3.60 km`, `99.1%` of Laguna Seca Session 2 fixes within 15 m).
 
 ### Estimation & Evaluation Pipeline
 - **`racing_line/code/filters.py`:** Updated `ekf_A` to read `dt = float(t[1] - t[0])` dynamically and accept optional per-fix `sig_pos` + configurable IMU noise (`sig_ax`, `sig_ay`, `sig_wz`, `q_ba`, `q_bg`) — 100% backwards-compatible with Thunderhill's 100 Hz defaults while enabling 20 Hz / 50 Hz smartphone evaluation.
@@ -72,7 +73,7 @@ Consumer-grade smartphone motorsport telemetry (1 Hz GNSS + MEMS IMU) suffers fr
 ### Key Field Findings on Laguna Seca
 1. **Phone IMU fusion beats GNSS-only on real smartphone corner outages:** Forward `A` cuts corner RMSE by **3.4×** over forward `K` (`27.34 -> 8.14 m`), and `A+RTS` cuts **cross-track corner RMSE by 34%** over `K+RTS` (`1.85 -> 1.22 m`, **14.7×** better than `G`). During a 7.5 s Andretti Hairpin outage (`fig_laguna_holdout_corner.png`), `K+RTS` cuts inside the apex while `A+RTS` tracks every withheld fix inside the OSM limits.
 2. **Independent two-phone cross-validation (`1347`):** Comparing Pixel 11 Pro vs. OnePlus 5T at exact matching whole-second GPS epochs (~18 ms / ~0.5 m cabin offset, `-0.04 m/s` speed bias) shows cross-track disagreement jumping **~60% RMS from straights (`2.53 m`) to high-G corners (`4.12 m`)**, directly validating cornering GNSS degradation on real hardware without RTK.
-3. **Generational GNSS hardware contrast:** Pixel 11 Pro tracks a median of **52 signals** (L1+L5 multi-constellation, `p95 acc = 5.90 m`) vs. OnePlus 5T's **14 signals** (L1-only GPS+GLONASS, `p95 acc = 12.86 m`), visibly reducing Corkscrew multipath scatter (`fig_laguna_two_phone.png`).
+3. **Generational GNSS hardware contrast:** Pixel 11 Pro tracks a median of **52 signals** (L1+L5 multi-constellation, `p95 acc = 5.90 m`) vs. OnePlus 5T's **14 signals** (L1-only GPS+GLONASS, `p95 acc = 12.86 m`), visibly reducing Corkscrew multipath scatter (`fig_laguna_two_phone.png`). In `GnssLogger` Session 3 (`16:33`), OnePlus median `C/N0` drops **-3.3 dB-Hz** (`32.5` $\to$ `29.2 dB-Hz`, p10 `21.1 dB-Hz`), explaining its `34.17 m` p95 scatter off the OSM centerline.
 
 ---
 
@@ -80,7 +81,7 @@ Consumer-grade smartphone motorsport telemetry (1 Hz GNSS + MEMS IMU) suffers fr
 
 - **No RTK truth at Laguna Seca or Sonoma:** Field accuracy is assessed via four complementary proxies (withheld GPS fixes, independent second phone, OSM ±6 m track limits, and NIS / implied lateral G / lap-to-lap repeatability).
 - **Whole-second native GPS extraction:** In `data/processed/laguna_seca_rc_*_unified.csv`, `time` is relative to the first GPS epoch (not necessarily an integer Unix second). `laguna_seca.py` reads exact `t0_unix = timestamp - elapsed_time` from the matching v3 CSV so `unix_t = t0_unix + time` extracts exact whole-second native 1 Hz GPS epochs cleanly.
-- **Python environments on this machine:** System `/usr/bin/python3` has `numpy`, `pandas`, and `matplotlib` (used to run `racing_line/code/laguna_seca.py`). Homebrew `/opt/homebrew/bin/python3` (3.15) is stdlib-only (used for `scripts/convert_racechrono_sessions.py`). `gnss_lib_py` is installed in the Jupyter notebook's Python environment.
+- **Python environments:** On WSL Linux, use `./env/bin/python` (has `numpy`, `pandas`, `scipy`, `matplotlib`, `gnss_lib_py`, `requests`, and `ffmpeg` at `/usr/bin/ffmpeg`; no local `pdflatex`). On macOS, system `/usr/bin/python3` has `numpy`/`pandas`/`matplotlib` (for `laguna_seca.py`), while Homebrew `/opt/homebrew/bin/python3` is stdlib-only (for `convert_racechrono_sessions.py`).
 
 ---
 
@@ -106,4 +107,4 @@ bash racing_line/code/run_all.sh
    - Copy `racing_line/figs/fig_laguna_*.png` to `racing_line/report/figures/`, add a LaTeX table (`tab_laguna.tex`) from `racing_line/results_laguna/summary_laguna.json`, and add a subsection highlighting `A+RTS` vs. `K+RTS` on real smartphone IMU data, the Andretti Hairpin outage figure, and the Pixel 11 Pro vs. OnePlus 5T two-phone comparison.
 2. **Optional 50 Hz IMU ablation:** Re-export Laguna Seca unified CSVs at `--unified-hz 50` and compare `A` / `A+RTS` at 50 Hz vs. 20 Hz to test if higher IMU rate further improves forward dead-reckoning.
 3. **Frenet coaching metrics (`src/frenet.py`, `src/optimal_line.py`):** If needed for the final presentation/demo, compute per-corner apex offset $\Delta d(s)$ and sector time delta $\Delta t(s)$ across the 20+ Laguna Seca flying laps using `data/laguna_seca_osm_centerline.csv`.
-4. **Git hygiene before committing:** Add `.DS_Store` to `.gitignore`, then commit the updated code, `laguna_seca.py`, `results_laguna/`, `fig_laguna_*.png`, `1634` CSVs, `README.md`, and this `HANDOFF.md`.
+4. **Compile updated PDF:** Recompile `racing_line/report/main.pdf` on a machine with TeX Live (or Overleaf) once Laguna Seca results & figures are added to `main.tex`. *(Note: `.gitignore` hygiene—`.DS_Store`, `data/session_*/`, `data/gnss_log_*.txt`, `data/ddl_rtk/`—is already complete.)*

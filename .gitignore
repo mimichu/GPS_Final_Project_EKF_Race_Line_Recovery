@@ -223,8 +223,9 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Large local RTK dataset downloads, raw RaceChrono binary sessions & Windows WSL metadata
+# Large local RTK dataset downloads, raw RaceChrono/GnssLogger logs & Windows WSL metadata
 data/ddl_rtk/
 data/session_*/
 data/VehicleDynamicsDataset_*.csv
+data/gnss_log_*.txt
 *:Zone.Identifier

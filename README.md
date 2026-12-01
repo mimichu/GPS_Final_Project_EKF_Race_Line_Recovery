@@ -1,175 +1,150 @@
 # EKF Trajectory Denoising & Racing Line Recovery
 
-**Course:** AA 272  
+**Course:** AA 272 (Stanford, Fall 2026)  
+**Authors:** William Zhang & Chuer Pan  
 **Repository:** `ekf-racing-line-recovery`
 
-## Overview
-Consumer-grade motorsport telemetry (1–20 Hz smartphone GNSS/IMU loggers) suffers from multi-meter position noise, multipath drift, and tracking degradation during high-G cornering. This project builds a track-agnostic **Extended Kalman Filter (EKF) + Rauch-Tung-Striebel (RTS) Backward Smoother** pipeline to fuse noisy GNSS fixes with IMU measurements, recover sub-meter racing lines, and extract Frenet-frame driver coaching metrics ($\Delta d$ apex offset and $\Delta t$ sector delta).
+---
+
+## 1. Motivation, Goal & Project Stages
+
+Consumer-grade motorsport telemetry (1 Hz smartphone GNSS loggers) suffers from multi-meter position noise, time-correlated multipath drift, and tracking degradation under high lateral acceleration ($|a_y| > 0.8\text{--}1.5\text{ G}$). Linear interpolation between 1 Hz fixes cuts across corner apexes by 10–20 m, obscuring true racing lines and rendering driver coaching metrics unreliable.
+
+**Core Goal:** Design, benchmark, and field-validate a **track-agnostic Extended Kalman Filter (EKF) + Rauch-Tung-Striebel (RTS) Backward Smoother** pipeline that fuses degraded consumer GNSS with inertial (IMU) measurements to recover smooth, physically consistent racing lines—even across multi-second cornering GNSS outages.
+
+### Three-Stage Project Arc
+1. **Stage 1 — Ground-Truth Benchmark (Thunderhill West, Stanford DDL RTK):** Synthetically degrade 20 runs of 200 Hz centimeter-level RTK-GPS + IMU + CAN telemetry to consumer GNSS/IMU rates and score every estimator against exact millimeter truth.
+2. **Stage 2 — GPS-Only Smartphone Baseline (Sonoma Raceway, Pixel 10 Pro):** Characterize real 1 Hz smartphone GNSS noise, calibrate our synthetic degradation model empirically, extract an independent OpenStreetMap (OSM) track centerline, and validate GNSS-only `K+RTS` smoothing without ground truth.
+3. **Stage 3 — Real Smartphone GNSS + IMU & Dual-Phone Validation (Laguna Seca, Pixel 11 Pro + OnePlus 5T):** Close the Sonoma IMU gap using real 1 Hz dual-band GNSS + 50 Hz smartphone IMU (`A` / `A+RTS` vs. `K` / `K+RTS`), perform independent two-phone cross-receiver validation, and inspect raw satellite `C/N0` / multipath behavior.
 
 ---
 
-## Datasets & Evaluation Roles
+## 2. Data Cleanup & Ingestion Pipeline
 
-| Dataset / Track | Hardware & Sensors | Sessions & Laps | Files in Repo | How We Use It |
-| :--- | :--- | :--- | :--- | :--- |
-| **Thunderhill West** (Stanford DDL) | 200 Hz RTK-GPS (~6 mm), IMU, CAN steering/wheel speed | 20+ runs (~1.9 laps each) | `data/processed/thunderhill_2023-10_{5,8}_unified.csv` (full set via `scripts/prepare_ddl_data.py`) | **Exact ground-truth benchmark:** synthetically degraded to consumer GNSS/IMU to score `G`, `K`, `K+RTS`, `A`, `A+RTS`, `B`, `C` in exact RMSE & ablations (`run_mc.py`, `run_full.py`, `thunderhill.ipynb`). |
-| **Sonoma Raceway** | **Google Pixel 10 Pro** — RaceChrono (1 Hz GPS resampled to 20 Hz, no IMU) | 1 session (8 laps, 6 flying) | `data/session_20260704_160236_sonoma_v3.csv`, `data/processed/sonoma_20260704_unified.csv`, `data/sonoma_reusable_osm_centerline.csv` | **GPS-only smartphone baseline & noise calibration:** calibrates synthetic degradation parameters in `src/degradation.py` and validates GNSS-only `K+RTS` via corner/random hold-outs & lap repeatability (`sonoma.py`, `sonoma.ipynb`). |
-| **Laguna Seca — RaceChrono (Phone 1)** | **Google Pixel 11 Pro** — RaceChrono (1 Hz dual-band multi-constellation GNSS + ~50 Hz 3-axis Accel/Gyro/Mag, calibrated to 20 Hz body frame) | 3 rigid sessions (`1000`, `1347`, `1501`; 22 timed laps) | `data/session_20261128_{1000,1347,1501}_laguna_seca_v3.csv`, `data/processed/laguna_seca_rc_{1000,1347,1501}_unified.csv`, `data/laguna_seca_osm_centerline.csv` | **Real smartphone GNSS+IMU validation:** tests `A` and `A+RTS` vs. GNSS-only `K` and `K+RTS` on real cornering dropouts and lap-to-lap repeatability (`laguna_seca.py`, `laguna_seca.ipynb`). |
-| **Laguna Seca — GnssLogger (Phone 2)** | **OnePlus 5T** (Qualcomm Snapdragon 835, L1-only) — Android `GnssLogger` (1 Hz GPS `Fix` + `Raw` + `Status` C/N0/elevation) | 3 sessions (`11:17`, `13:46`, `16:33`) | `data/laguna_seca_trimmed/gnss_log_*.txt`, `data/processed/laguna_seca_s{1,2,3}_unified.csv` | **Independent two-phone cross-validation & signal diagnostics:** overlaps Pixel 11 Pro on Session `1347` to quantify real-world inter-receiver cornering dispersion without RTK, plus raw satellite `C/N0`/elevation diagnostics (`laguna_seca.py`, `laguna_seca.ipynb`). |
-| **Laguna Seca — OnePlus 5T RaceChrono (`1634`)** | **OnePlus 5T** — RaceChrono (1 Hz L1-only GPS, no IMU) | 1 session (10 timed laps, matches GnssLogger S3) | `data/session_20261128_1634_laguna_seca_v3.csv`, `data/processed/laguna_seca_rc_1634_unified.csv` | **Session 3 lap timing & decoder verification:** supplies exact start/finish `lap_number` boundaries for the high-multipath Session 3 and verifies the binary `.rcz` decoder against raw Android `GnssLogger` fixes (`6.8 mm` median agreement). |
+All raw logs from three tracks and four logging formats are cleaned, aligned, and projected into two shared interfaces so every downstream estimator and plotting script is track-agnostic:
 
----
+- **Unified Telemetry Schema (`data/processed/*_unified.csv`):**
+  `time` (s), `pos_E`, `pos_N` (m, local ENU), `vx`, `vy` (m/s, body frame), `psi` (rad, ENU heading CCW from East: $\dot{E}=v\cos\psi, \dot{N}=v\sin\psi$), `ax`, `ay` (m/s², body frame, `+ay` = left / CCW), `yaw_rate` (rad/s, `+` CCW), `accuracy` (m), plus optional `lap_number`, `s_m`, `ve`, `vn`.
+- **TUMFTM Centerline Schema (`data/*_osm_centerline.csv`):**
+  `s_m, x_m, y_m, psi_rad, kappa_radpm, w_tr_right_m, w_tr_left_m` (following the [TUMFTM Racetrack Database](https://github.com/TUMFTM/racetrack-database) format).
 
-## Core Architecture & Shared Interfaces
+### Dataset Inventory & Cleanup Steps
 
-All datasets—regardless of track or logger—map into a single **Unified Telemetry Schema** so downstream estimation and coaching modules are 100% reusable:
+| Track / Dataset | Hardware & Sensors | Sessions / Laps | Cleanup & Calibration Pipeline |
+| :--- | :--- | :--- | :--- |
+| **Thunderhill West** (Stanford DDL) | 200 Hz NovAtel RTK-GPS (~6 mm), IMU, CAN steering & wheel speed | 20 unique runs (2 duplicates removed; ~54.7 km, 42 min, 238 corners) | `scripts/prepare_ddl_data.py` pulls from SDR, converts DDL yaw (CCW from North) $\to$ ENU heading ($\psi = \text{yaw} + \pi/2$), and exports 5.6× smaller unified CSVs (`data/processed/thunderhill_*`). |
+| **Sonoma Raceway** | **Google Pixel 10 Pro** — RaceChrono v3 (1 Hz dual-band GPS resampled to 20 Hz, med 26 sats, no IMU) | 1 session (8 laps, 6 flying, `4.02 km`/lap) | `src/data_loader.py` strips RaceChrono headers and projects WGS84 $\to$ local ENU; `racing_line/code/sonoma.py` extracts exact whole-second native 1 Hz fixes (`1,189` epochs). |
+| **Laguna Seca — Phone 1** | **Google Pixel 11 Pro** — RaceChrono (1 Hz L1+L5 GNSS, med 52 sats, + ~50 Hz 3-axis Accel/Gyro/Mag) | 3 rigid sessions (`1000`, `1347`, `1501`; 22 timed laps) | `scripts/convert_racechrono_sessions.py` decodes raw binary `.rcz` channels, filters `INT32` sentinels, performs 3D gravity alignment + `SO(2)` Procrustes phone-to-vehicle rotation + closed-lap $2\pi$ gyro $z$-bias removal (`corr(ax)=0.91`, `corr(ay)=0.94`, `corr(yaw_rate)=0.93`). |
+| **Laguna Seca — Phone 2** | **OnePlus 5T** (SD835, L1-only) — Android `GnssLogger` (`Fix` + `Raw` + `Status` C/N0) + RaceChrono (`1634`) | 3 sessions (`11:17`, `13:46`, `16:33`; ~26 laps total) | `scripts/trim_gnsslogger.py` strips early paddock waits and post-session/Hwy 68 driving (`69.7 MB` $\to$ `17.3 MB` trimmed, `325 KB` unified CSVs), keeping all `Raw`/`Fix`/`Status` records in Laguna Seca's shared ENU origin. |
 
-| Column | Units | Convention |
-| :--- | :--- | :--- |
-| `time` | s | Monotonic elapsed time |
-| `pos_E`, `pos_N` | m | Local ENU coordinates relative to track origin |
-| `vx`, `vy` | m/s | Body-frame longitudinal / lateral velocity |
-| `psi` | rad | ENU heading (CCW from East: $\dot{E}=v\cos\psi$, $\dot{N}=v\sin\psi$) |
-| `ax`, `ay` | m/s² | Body-frame longitudinal / lateral acceleration |
-| `yaw_rate` | rad/s | Positive CCW ($\dot{\psi}$) |
-| `accuracy` | m | Horizontal GNSS uncertainty (drives adaptive $R_k$) |
-
-Track geometries follow the **TUMFTM Centerline Schema**:
-`s_m, x_m, y_m, psi_rad, kappa_radpm, w_tr_right_m, w_tr_left_m`
+### Independent Map Grounding & Synthetic Degradation
+- **Telemetry-Guided OSM Track Stitcher (`src/track_map.py`):** Splits multi-way OSM `highway=raceway` networks at junction nodes, filters out Pit Road / Dragstrip, and greedily stitches the closed loop matching the driven telemetry—recovering both **Sonoma Full (`4.08 km`, `99.3%` of fixes within 15 m)** and **Laguna Seca (`3.60 km`, `99.1%` within 15 m)**.
+- **Sonoma-Calibrated Synthetic Degradation (`src/degradation.py` & `racing_line/code/degrade.py`):** Empirically measures cornering accuracy inflation ($\text{acc} = 4.36 + 1.00\,|a_y|/g$), straight-line lap-to-lap multipath spread ($\sigma_{\text{GM}} = 1.91\text{ m}$), and white jitter from Sonoma to ground Thunderhill's 1st-order Gauss-Markov + high-G corner outage degradation.
 
 ---
 
-## Repository Structure
+## 3. Estimators & Data Analysis
+
+All estimators are implemented from scratch in NumPy (`racing_line/code/filters.py`) using Joseph-form covariance updates and Cholesky-solved extended RTS backward smoothing:
+
+| Estimator | State Vector / Model | Sensors Used | Where Evaluated |
+| :--- | :--- | :--- | :--- |
+| **`G`** | Linear interpolation between GNSS fixes | GNSS pos | All 3 tracks |
+| **`K` / `K+RTS`** | 6-state constant-acceleration KF + RTS smoother (with receiver speed/course latency model) | GNSS pos (+ optional speed/course) | All 3 tracks (only model viable on GPS-only Sonoma) |
+| **`A` / `A+RTS`** | 8-state GNSS/INS EKF (`[pE, pN, vE, vN, psi, bax, bay, bg]`, optional 2 GM drift states) + RTS smoother with adaptive per-fix $R_k$ | GNSS pos + 20–100 Hz IMU (`ax, ay, wz`) | Thunderhill (19 held-out runs) & **Laguna Seca (real phone IMU)** |
+| **`B` / `C`** | 15-state dynamic bicycle-model EKF (`C = B + RTS`) with offline NNLS-identified tire stiffnesses | GNSS pos + IMU + CAN steering & wheel speed | Thunderhill (19 held-out runs) |
+
+### Diagnostic Data Findings
+- **Native 1 Hz Phone GNSS & Velocity Latency:** RaceChrono's 20 Hz export linearly interpolates between native 1 Hz phone fixes; cross-checking speed/course against position differences reveals a `0.3–0.4 s` receiver velocity lag on Sonoma.
+- **Generational GNSS Hardware & RF Contrast (Laguna Seca):** Pixel 11 Pro (L1+L5 multi-constellation, median **52 signals**, `p95 acc = 5.90 m`) dramatically outperforms OnePlus 5T (L1-only GPS+GLONASS, median **14 signals**, `p95 acc = 12.86 m`). In Session 3 (`16:33`), raw `GnssLogger` `Status` logs show OnePlus median `C/N0` dropping **-3.3 dB-Hz** (`32.5` $\to$ `29.2 dB-Hz`, p10 `21.1 dB-Hz`), directly explaining its `34.17 m` p95 scatter around the Corkscrew.
+
+---
+
+## 4. Method of Determining Metrics & Scoring
+
+Because centimeter-level ground truth exists only on Thunderhill, we use a **tiered scoring framework** with strict train/test separation (hyperparameters tuned on a single dev run/lap, then frozen for all held-out runs/laps):
+
+1. **Exact Ground-Truth Scoring (Thunderhill — 19 held-out runs, 25 MC seeds/run):**
+   - **Outage 2D RMSE & Track-Relative Frenet $(s, e)$ Error:** Total, cross-track, and along-track RMSE inside 2–4 s corner outages ($|a_y| > 0.8\text{ G}$) and random outages.
+   - **Driving Coaching Metrics:** Apex lateral offset MAE ($\Delta e_{\text{apex}}$), apex speed MAE ($\Delta v_{\text{apex}}$), and sector time error.
+   - **Filter Consistency:** Normalized Estimation Error Squared (**NEES**) and Normalized Innovation Squared (**NIS**) checked against 95% $\chi^2$ bounds, plus paired t-test 95% CIs across runs.
+2. **Ground-Truth-Free Field Validation (Sonoma & Laguna Seca — 4 complementary proxies):**
+   - **Real-Fix Hold-Out Windows (20–30 seeds):** Withhold real 1 Hz GPS fixes in 2–4 s corner and random windows and score each estimator's prediction against the withheld fixes (with single-fix leave-one-out RMSE establishing the fix noise floor).
+   - **Independent Two-Phone Cross-Receiver Validation (Laguna Seca Session `1347`):** Compare Phone 1 (Pixel 11 Pro) vs. Phone 2 (OnePlus 5T) at exact matching whole-second UTC epochs, split by straights vs. high-G corners.
+   - **Physical Plausibility & Smoothness:** Path-implied lateral acceleration ($P_{99}\,|a_y|$ in G), lateral jerk, and second-difference trajectory roughness.
+   - **OSM Track Limits & Lap-to-Lap Repeatability:** Fraction of fixes/trajectories within the independent ±6 m OSM boundaries and cross-track $1\sigma$ spread across flying laps.
+
+---
+
+## 5. Key Results & Conclusions
+
+### Cross-Track Corner Outage Comparison (1 Hz GNSS, 2–4 s Corner Outages)
+
+| Track / Dataset | Reference | `G` (Interp) | `K` (GNSS KF) | `K+RTS` | `A` (GNSS+IMU) | **`A+RTS`** | `C` (Bicycle+RTS) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Thunderhill** (19 held-out runs, 1 Hz) | 200 Hz RTK truth | 18.56 m | 31.31 m | 3.55 m | 2.17 m | **1.34 m** | 1.26 m |
+| **Thunderhill** (19 held-out runs, 5 Hz) | 200 Hz RTK truth | 11.61 m | 21.09 m | 2.12 m | 1.92 m | **1.44 m** | 1.30 m |
+| **Sonoma** (Pixel 10 Pro, GPS-only) | Withheld fixes | 21.11 m | 60.01 m | **5.37 m** *(4.36 m cross)* | — | — | — |
+| **Laguna Seca** (Pixel 11 Pro, 3 rigid sessions) | Withheld fixes | 19.07 m | 27.34 m | 2.16 m *(1.85 m cross)* | 8.14 m *(6.31 m cross)* | **1.80 m *(1.22 m cross)*** | — |
+
+### Main Conclusions
+1. **Backward RTS smoothing is essential for corner recovery:** Forward-only filters (`K`, `A`, `B`) accumulate drift during multi-second corner outages (`K` reaches `27–60 m` RMSE). Adding the RTS backward pass eliminates phase lag and bridges outages using post-corner re-acquisition fixes—cutting corner RMSE by **~10×** across all three tracks (`18.56` $\to$ `1.34 m` on Thunderhill, `21.11` $\to$ `5.37 m` on Sonoma, `19.07` $\to$ `1.80 m` on Laguna Seca).
+2. **Real smartphone IMU fusion outperforms GPS-only smoothing in corners:** On rigidly mounted Laguna Seca sessions, calibrated 50 Hz phone IMU reduces forward corner RMSE by **3.4×** (`K: 27.34 m` $\to$ `A: 8.14 m`) and cuts smoothed **cross-track corner RMSE by 34%** (`K+RTS: 1.85 m` $\to$ `A+RTS: 1.22 m`, **14.7×** better than linear interpolation), cleanly tracking a 7.5 s Andretti Hairpin outage inside the OSM track limits.
+3. **Dynamic bicycle models offer diminishing returns over GNSS/INS + RTS:** On Thunderhill, adding steering/wheel speed (`C`: `1.30 m` at 5 Hz, `1.26 m` at 1 Hz) improves on IMU-only `A+RTS` (`1.44 m` / `1.34 m`) by only ~`0.08–0.14 m` while suffering higher run-to-run sensitivity to tire-stiffness identification (`Nov-10` NEES = `10.5`). Thus, **`A+RTS` (phone GNSS + calibrated IMU + RTS)** is the practical sweet spot for accessible motorsport coaching.
+4. **Cornering GNSS degradation is real and measurable without RTK:** Independent two-phone comparison on Laguna Seca Session `1347` shows inter-receiver cross-track disagreement jumping **~60%** from straights (`2.53 m` RMS) to high-G corners (`4.12 m` RMS), and raw `Status` logs confirm `C/N0` attenuation drives multi-decameter multipath excursions on older L1-only hardware.
+
+---
+
+## 6. Repository Structure & Reproducibility
 
 ```text
 ekf-racing-line-recovery/
 ├── data/
-│   ├── processed/                                  # Compact unified-schema CSVs (git-friendly)
-│   │   ├── thunderhill_2023-10_8_unified.csv       # 200 Hz Thunderhill West (~1.9 laps, primary benchmark)
-│   │   ├── thunderhill_2023-10_5_unified.csv       # 200 Hz Thunderhill West (~1.9 laps, cross-validation)
-│   │   ├── sonoma_20260704_unified.csv             # 20 Hz Sonoma RaceChrono GPS-only field log
-│   │   ├── laguna_seca_rc_{1000,1347,1501}_unified.csv     # 20 Hz Laguna Seca Pixel 11 Pro RaceChrono (1 Hz GPS + 50 Hz IMU)
-│   │   ├── laguna_seca_rc_1634_unified.csv         # 20 Hz Laguna Seca OnePlus 5T RaceChrono (10 timed laps, GPS-only)
-│   │   └── laguna_seca_s{1,2,3}_unified.csv        # 1 Hz Laguna Seca OnePlus 5T Android GnssLogger sessions
-│   ├── laguna_seca_trimmed/                        # Trimmed OnePlus 5T Android GnssLogger logs (Fix + Raw + Status C/N0)
+│   ├── processed/                                  # Compact unified-schema CSVs (Thunderhill, Sonoma, Laguna Seca)
+│   ├── laguna_seca_trimmed/                        # Trimmed OnePlus 5T GnssLogger logs (Fix + Raw + Status C/N0)
 │   ├── session_*_v3.csv                            # RaceChrono Format 3 CSVs (Sonoma + 5 Laguna Seca sessions)
-│   ├── sonoma_reusable_osm_centerline.csv          # Extracted Sonoma Full layout (TUMFTM schema)
-│   ├── laguna_seca_osm_centerline.csv              # Extracted Laguna Seca 3.60 km layout (TUMFTM schema)
+│   ├── sonoma_reusable_osm_centerline.csv          # Stitched Sonoma Full 4.08 km centerline (TUMFTM schema)
+│   ├── laguna_seca_osm_centerline.csv              # Stitched Laguna Seca 3.60 km centerline (TUMFTM schema)
 │   └── ddl_rtk/                                    # Raw 58-column Stanford DDL downloads (gitignored)
 ├── scripts/
-│   ├── prepare_ddl_data.py                         # Downloads Stanford SDR RTK CSVs & converts to data/processed/
-│   ├── trim_gnsslogger.py                          # Trims Android GnssLogger logs to on-track windows
-│   └── convert_racechrono_sessions.py              # Decodes raw RaceChrono binary sessions -> v3 & unified CSVs
+│   ├── prepare_ddl_data.py                         # Downloads Stanford SDR RTK CSVs & converts to unified CSVs
+│   ├── trim_gnsslogger.py                          # Trims Android GnssLogger logs to active on-track windows
+│   └── convert_racechrono_sessions.py              # Decodes raw RaceChrono binary sessions & calibrates 3D IMU
 ├── src/
 │   ├── data_loader.py                              # Unified loaders (RTK, RaceChrono v3, Android GnssLogger)
-│   ├── track_map.py                                # Telemetry-guided OSM track stitcher
-│   ├── degradation.py                              # Empirically calibrated GNSS/IMU degradation
+│   ├── track_map.py                                # Telemetry-guided OSM track stitcher & boundary generator
+│   ├── degradation.py                              # Sonoma-calibrated synthetic GNSS/IMU degradation engine
 │   └── visualization.py                            # Shared plotting & animated HTML5 track replays
-├── racing_line/                                    # Full EKF/RTS estimation & evaluation pipeline + report
-│   ├── code/                                       # Filters (G, K, K+RTS, A, A+RTS, B, C), Thunderhill, Sonoma & Laguna Seca evals
-│   ├── results*/                                   # JSON summaries & markdown tables (Thunderhill, Sonoma, Laguna Seca)
+├── racing_line/                                    # Full EKF/RTS benchmark suite, results, figures & ION paper
+│   ├── code/                                       # filters.py, run_mc.py, run_full.py, sonoma.py, laguna_seca.py
+│   ├── results/, results_full/, results_sonoma/, results_laguna/
 │   ├── figs/                                       # Publication figures (fig_*, fig_sonoma_*, fig_laguna_*)
-│   └── report/                                     # ION-format LaTeX report source
-├── thunderhill.ipynb                               # 200 Hz RTK-GPS benchmark & synthetic degradation validation
-├── sonoma.ipynb                                    # Sonoma RaceChrono field log, OSM layout & replay
-├── laguna_seca.ipynb                               # Laguna Seca multi-session GnssLogger + RaceChrono IMU & A+RTS analysis
+│   └── report/                                     # ION-format LaTeX report (main.tex, main.pdf, tables)
+├── thunderhill.ipynb                               # Interactive Thunderhill RTK & synthetic degradation notebook
+├── sonoma.ipynb                                    # Interactive Sonoma OSM layout & replay notebook
+├── laguna_seca.ipynb                               # Interactive Laguna Seca GnssLogger + RaceChrono A+RTS notebook
+├── HANDOFF.md                                      # Detailed engineering handoff & caveats
 └── README.md
 ```
 
----
-
-## Project Roadmap & Workstreams
-
-### 1. Data Ingestion & Track Map Pipeline (`src/data_loader.py`, `src/track_map.py`)
-- **Status:** Prototyped in `thunderhill.ipynb` and `sonoma.ipynb`.
-- **Tasks:**
-  - Factor dataset loaders (high-rate RTK benchmark, RaceChrono v3, and optional raw Android `GnssLogger` / IMU logs) into a single module outputting the unified schema.
-  - Factor the telemetry-guided OpenStreetMap (OSM) track stitcher into `src/track_map.py` so any multi-way circuit layout can be extracted automatically.
-- **Deliverable:** Any session CSV loads into the unified DataFrame with verified ENU heading and IMU sign conventions.
-
-### 2. Synthetic Degradation Engine (`src/degradation.py`)
-- **Status:** Ready to build.
-- **Tasks:**
-  - Downsample high-precision RTK ground truth to consumer GNSS rates (1 Hz phone / 5 Hz external GPS) while retaining high-rate IMU.
-  - Inject empirically calibrated **1st-order Gauss-Markov** correlated multipath drift, white position noise, $|a_y|$-dependent noise inflation, high-G GNSS outage masks ($|a_y| > 1.5\text{ G}$), and realistic IMU biases ($b_a, b_\omega$).
-- **Deliverable:** Reproducible benchmark dataset with known ground truth and realistic consumer-grade failure modes.
-
-### 3. Forward EKF & RTS Backward Smoother (`src/ekf.py`, `src/smoother.py`)
-- **Status:** Ready to build.
-- **Tasks:**
-  - Implement a 6-state kinematic EKF ($\mathbf{x} = [p_E, p_N, v, \psi, b_a, b_\omega]^T$) with analytical Jacobians, adaptive measurement covariance $R_k$ driven by `accuracy`, and stationary bias initialization.
-  - Validate filter consistency on the degraded RTK benchmark (zero-mean innovation residuals within $\pm 2\sqrt{S_k}$).
-  - Implement the RTS backward smoothing pass to eliminate forward-filter lag and bridge GNSS dropouts.
-- **Deliverable:** Quantitative benchmark table and plots comparing **Degraded GNSS vs. Forward EKF vs. EKF + RTS** ($\text{RMSE}_{\text{pos}}$ overall and inside high-G dropouts).
-
-### 4. Frenet Projection & Driver Coaching Metrics (`src/frenet.py`, `src/optimal_line.py`)
-- **Status:** Ready to build (can run in parallel with Workstream 3).
-- **Tasks:**
-  - Implement windowed arc-length Frenet projection $(E, N) \mapsto (s, d)$ onto any TUMFTM centerline spline (avoiding hairpin projection jumps).
-  - Implement bounded **Minimum-Curvature Optimal Racing Line** optimization (`L-BFGS-B`) within track boundaries (`w_tr_left_m`, `w_tr_right_m`).
-  - Compute lap-to-lap coaching outputs: lateral apex offset $\Delta d(s)$, sector time deltas $\Delta t(s)$, and lap-to-lap trajectory spread before vs. after smoothing.
-- **Deliverable:** Coaching dashboard plots and animated track replays comparing raw vs. smoothed racing lines against the theoretical optimal line.
-
-### 5. Validation, Visualization & Final Report
-- **Tasks:**
-  - Run the unified pipeline on both the **RTK benchmark** (quantitative $\text{RMSE}_{\text{pos}}$) and **real smartphone track logs** (field validation of jitter reduction and apex consistency).
-  - Produce comparison figures, animated replays, and ablations (e.g., 1 Hz vs. 5 Hz, adaptive vs. fixed $R_k$, EKF vs. EKF+RTS).
-
----
-
-## Suggested Split for Two Contributors
-
-- **Track A (Estimation & Benchmarking):** Workstreams 2 & 3 — Synthetic degradation engine, 6-state EKF, RTS smoother, and RTK $\text{RMSE}_{\text{pos}}$ validation.
-- **Track B (Data, Geometry & Coaching):** Workstreams 1 & 4 — Unified loaders, OSM track map module, Frenet projection, minimum-curvature optimal line, and visualization/animations.
-- **Sync Point:** Both tracks meet at the **Unified Telemetry Schema** and **TUMFTM Centerline Schema**, then combine for Workstream 5.
-
----
-
-## Synthetic Degradation Calibration Methodology (`src/degradation.py`)
-
-Rather than using arbitrary flat noise, `calibrate_noise_profile_from_sonoma()` derives key GNSS degradation parameters directly from flying laps (Laps 2–7) of the real Sonoma RaceChrono session (`data/processed/sonoma_20260704_unified.csv`) and its OSM centerline (`data/sonoma_reusable_osm_centerline.csv`):
-
-- **Cornering-dependent accuracy (`acc_intercept_m = 4.36 m`, `acc_ay_slope_m_per_g = 1.00 m/G`, `acc_scatter_m = 1.00 m`):** Linear fit of logged horizontal `accuracy` against $|a_y|/g$ (excluding top 2% outliers).
-- **Correlated multipath drift (`sigma_gm_m = 1.91 m` per axis):** Median lap-to-lap cross-track standard deviation across 187 straight-line 10 m bins ($|\kappa| < 0.0015\text{ rad/m}$).
-- **High-frequency white jitter (`sigma_white_m = 0.17 m` per axis):** Measured from Savitzky-Golay (`window=21`, cubic) position residuals (`0.084 m`) scaled by $2\times$ for RaceChrono's 1 Hz $\to$ 20 Hz interpolation.
-- **Physics & hardware priors:** Configurable `gnss_hz` (5 Hz / 1 Hz), `tau_gm_s = 5.0 s`, `outage_ay_g = 1.5 G`, and consumer smartphone MEMS IMU biases/noise ($b_a = 0.12\text{ m/s}^2$, $b_\omega = 0.008\text{ rad/s}$).
-
----
-
-## References & Data Sources
-
-- **Stanford Dynamic Design Lab (DDL) Vehicle Dynamics Dataset** — High-precision 200 Hz RTK-GPS and IMU track telemetry (Thunderhill Raceway Park West, VW Golf GTI) used as ground truth for EKF/RTS benchmarking:  
-  https://purl.stanford.edu/hh613qz0317
-- **TUMFTM Racetrack Database** — Standardized racetrack centerline and track-boundary CSV schema (`s_m, x_m, y_m, psi_rad, kappa_radpm, w_tr_right_m, w_tr_left_m`) adopted for our OSM track extraction and Frenet-frame tooling:  
-  https://github.com/TUMFTM/racetrack-database
-
----
-
-## Added folder racing_line/ 
-
-`racing_line/` contains the EKF/RTS racing-line recovery pipeline, benchmarks, figures, and ION-format report source:
-
-- **Filters (`racing_line/code/filters.py`):** `G` (GNSS interpolation), `K` / `K+RTS` (6-state GNSS-only KF + RTS smoother), `A` / `A+RTS` (8-state GNSS/INS EKF + RTS smoother with adaptive $R_k$), and `B` / `C` (15-state dynamic bicycle EKF + RTS smoother).
-- **Experiments:**
-  - **Thunderhill (200 Hz RTK ground truth):** Full PURL dataset benchmark (`run_mc.py`, `run_full.py`).
-  - **Sonoma (1 Hz GPS-only phone):** GNSS-only `K+RTS` field validation (`sonoma.py`).
-  - **Laguna Seca (1 Hz GPS + 50 Hz phone IMU + dual-phone `GnssLogger`):** Real-world smartphone GNSS+IMU fusion (`laguna_seca.py` -> `racing_line/results_laguna/`, `racing_line/figs/fig_laguna_*.png`).
-
-### Laguna Seca Field Validation Highlights (`racing_line/code/laguna_seca.py`)
-
-Across 3 rigidly mounted RaceChrono sessions (`1000`, `1347`, `1501`; 2–4 s corner GPS outages, 20 seeds each, tuned once on Session `1347` Lap 2 only):
-
-| Outage Placement | `G` (Interp) | `K` (GNSS KF) | `A` (GNSS+IMU EKF) | `K+RTS` | **`A+RTS`** |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Corner — Total RMSE** | 19.07 m | 27.34 m | **8.14 m** | 2.16 m | **1.80 m** |
-| **Corner — Cross-Track RMSE** | 17.93 m | 22.13 m | **6.31 m** | 1.85 m | **1.22 m** (-34% vs. `K+RTS`) |
-| **Random — Total RMSE** | 10.80 m | 18.54 m | **5.77 m** | 1.33 m | **1.34 m** |
-
-- **Two-phone cross-validation (`1347`):** Comparing Phone 1 (Google Pixel 11 Pro running RaceChrono) against Phone 2 (OnePlus 5T running `GnssLogger`) at matching whole-second GPS epochs shows cross-track disagreement jumping ~60% from straights (`2.53 m` RMS) to high-G corners (`4.12 m` RMS), directly confirming cornering GNSS degradation on real hardware.
-
-To reproduce the Thunderhill/Sonoma pipeline (about 30 minutes) and Laguna Seca evaluation:
+### Quick Start / Reproduce
 
 ```bash
+# 1. Download Stanford DDL RTK dataset (only needed for full 20-run Thunderhill benchmark)
+python3 scripts/prepare_ddl_data.py --all
+
+# 2. Reproduce Thunderhill (20 runs) + Sonoma evaluation, figures & LaTeX tables (~30 min)
 bash racing_line/code/run_all.sh
+
+# 3. Reproduce Laguna Seca GNSS+IMU & two-phone evaluation -> racing_line/results_laguna/ & figs/fig_laguna_*.png
 python3 racing_line/code/laguna_seca.py
 ```
+
+---
+
+## 7. References & Data Sources
+
+- **Stanford Dynamic Design Lab (DDL) Vehicle Dynamics Dataset** — High-precision 200 Hz RTK-GPS, IMU, and CAN track telemetry (Thunderhill Raceway Park West, VW Golf GTI):  
+  https://purl.stanford.edu/hh613qz0317
+- **TUMFTM Racetrack Database** — Standardized racetrack centerline and track-boundary CSV schema (`s_m, x_m, y_m, psi_rad, kappa_radpm, w_tr_right_m, w_tr_left_m`):  
+  https://github.com/TUMFTM/racetrack-database
