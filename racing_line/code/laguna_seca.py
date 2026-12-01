@@ -8,11 +8,9 @@ calibrated 20 Hz body-frame accelerometer & gyroscope):
   - A      : 8-state GNSS/INS EKF (fusing phone a_x, a_y, yaw_rate)
   - A+RTS  : GNSS/INS EKF + RTS backward smoother
 
-Three rigidly mounted sessions (1000, 1347, 1501) form the primary benchmark, while
-session 1117 (phone mount shifted on laps 4-7) is reported separately as a real-world
-IMU mount-shift stress test.  Sessions 1347 and 1117 also overlap with an independent
-second smartphone running Android GnssLogger, enabling ground-truth-free cross-receiver
-validation.
+Three rigidly mounted sessions (1000, 1347, 1501) form the Laguna Seca benchmark.
+Session 1347 also overlaps with an independent second smartphone (OnePlus 5T) running
+Android GnssLogger, enabling ground-truth-free cross-receiver validation.
 
 Usage:
     python3 racing_line/code/laguna_seca.py
@@ -83,16 +81,6 @@ SESSIONS = {
         ref_lap=6,
         rigid=True,
         gl_txt=None,
-    ),
-    "1117": dict(
-        csv=os.path.join(PROC_DIR, "laguna_seca_rc_1117_unified.csv"),
-        v3=os.path.join(DATA_DIR, "session_20261128_1117_laguna_seca_v3.csv"),
-        tune_laps=(2,),
-        test_laps=(3, 4, 5, 6, 7),
-        flying=(2, 3, 4, 5, 6, 7),
-        ref_lap=3,
-        rigid=False,  # phone mount shifted on laps 4-7
-        gl_txt=os.path.join(TRIM_DIR, "gnss_log_2026_11_28_11_17_41_trimmed.txt"),
     ),
 }
 
