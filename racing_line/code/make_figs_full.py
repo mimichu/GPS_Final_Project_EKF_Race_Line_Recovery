@@ -50,17 +50,21 @@ def main():
     cfgs = [("nominal", "5 Hz\ncorner outages"), ("random_placement", "5 Hz\nrandom outages"), ("rate_1hz", "1 Hz\ncorner outages")]
     fig, axs = plt.subplots(1, 2, figsize=(14, 5.5))
     for ax, met, lab, lim in ((axs[0], "rmse_tot_out", "outage RMSE (s, e) [m]", 4.5), (axs[1], "apex_e_mae", "apex lateral-offset MAE [m]", 2.6)):
-        x = np.arange(len(cfgs)); w = 0.14
+        x = np.arange(len(cfgs)); w = 0.135
         ax.set_ylim(0, lim); ax.set_xlim(-0.5, len(cfgs) - 0.5)
-        for i, k in enumerate(["K+RTS", "A", "A+RTS", "B", "C"]):
+        order = ["A", "B", "K+RTS", "A+RTS", "C"]
+        # Small visual gap between causal filters (A, B) and RTS smoothers (K+RTS, A+RTS, C)
+        offsets = [-2.15 * w, -1.15 * w, 0.15 * w, 1.15 * w, 2.15 * w]
+        for k, off in zip(order, offsets):
             m = [S[c]["pooled_heldout"][k][met]["mean"] for c, _ in cfgs]
             sd = [S[c]["pooled_heldout"][k][met]["std"] for c, _ in cfgs]
-            shadow_bar(ax, x + (i - 2) * w, m, w, COL[k], label=k, yerr=sd)
+            shadow_bar(ax, x + off, m, w, COL[k], label=k, yerr=sd)
         for xi, (c, _) in zip(x, cfgs):
-            ax.text(xi, lim * 0.985, f"interp.\n{S[c]['pooled_heldout']['G'][met]['mean']:.1f} m", ha="center", va="top", fontsize=10, color="#666666")
+            tx = xi - 0.22 if c == "rate_1hz" else xi
+            ax.text(tx, lim * 0.985, f"interp.\n{S[c]['pooled_heldout']['G'][met]['mean']:.1f} m", ha="center", va="top", fontsize=10, color="#666666")
         ax.set_xticks(x); ax.set_xticklabels([l for _, l in cfgs], fontsize=12); ax.set_ylabel(lab); ax.grid(axis="x", visible=False)
-    axs[0].legend(handles=legend_patches(["K+RTS", "A", "A+RTS", "B", "C"]), ncol=1, loc="upper left", bbox_to_anchor=(0, 0.88), fontsize=10.5)
-    fig.suptitle(f"{len(held)} held-out Thunderhill runs: mean ± std of per-run means (grey: GNSS interpolation, off scale)", fontsize=15)
+    axs[0].legend(handles=legend_patches(["A", "B", "K+RTS", "A+RTS", "C"]), ncol=1, loc="upper left", bbox_to_anchor=(0, 0.88), fontsize=10.5)
+    fig.suptitle(f"{len(held)} unseen Thunderhill laps: mean ± std of per-lap means (grey: linear interpolation, off scale)", fontsize=15)
     fig.tight_layout(); fig.savefig(f"{FIGS}/fig_full_pooled.png"); plt.close(fig)
 
     # ---- LaTeX table: held-out pooled, nominal + 1 Hz

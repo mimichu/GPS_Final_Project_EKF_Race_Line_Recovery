@@ -622,7 +622,7 @@ def main():
         lx, ly, rx, ry = cl_bounds
         ov.plot(lx, ly, "-", color="#d8d8d8", lw=0.9, zorder=0)
         ov.plot(rx, ry, "-", color="#d8d8d8", lw=0.9, zorder=0, label="OSM track limits")
-    ov.plot(full["A+RTS"]["pE"][fly], full["A+RTS"]["pN"][fly], color="#c8c8c8", lw=1.5, label="A+RTS line (laps 2-6)")
+    ov.plot(full["A+RTS"]["pE"][fly], full["A+RTS"]["pN"][fly], color="#c8c8c8", lw=1.5, label="GNSS/INS + RTS line (laps 2-6)")
     for ax, j, tag in zip(axs[1:], pick, ["(a)", "(b)"]):
         a, b = iv[j]
         mt = (t > a - 4) & (t < b + 4)
@@ -646,7 +646,7 @@ def main():
     ov.set_aspect("equal"); ov.grid(alpha=0.3); ov.set_xlabel("East [m]"); ov.set_ylabel("North [m]")
     ov.set_title("Laguna Seca: outage locations"); ov.legend(loc="lower left", fontsize=10)
     axs[1].set_ylabel("North [m]"); axs[1].legend(loc="best", fontsize=9.5)
-    fig.suptitle("Laguna Seca Corner Hold-Out: GNSS-Only (K+RTS) vs. GNSS+IMU (A+RTS)", fontsize=15)
+    fig.suptitle("Laguna Seca Corner Hold-Out: GNSS-Only + RTS vs. GNSS+IMU + RTS", fontsize=15)
     fig.tight_layout(); fig.savefig(os.path.join(FIGS, "fig_laguna_holdout_corner.png")); plt.close(fig)
 
     # 4. Two-phone cross-validation figure (Session 1347)
