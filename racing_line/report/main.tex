@@ -125,7 +125,7 @@ Several facts measured from the log shaped the design. Heading in the ENU frame 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{figures/fig_track_map.png}
-\caption{Thunderhill West run with the twelve corner apexes (peak smoothed $|a_y| > 0.8\,g$), the four sector boundaries (placed at the middle of the longest straights, at least 300~m apart) and the GNSS outages of seed 0 in red. The outage mask removes on average \resOutageSec~s of a 111.5~s run.}
+\caption{Full closed lap of Thunderhill West (2.68~km RTK reference) showing high-$g$ corner apexes (peak smoothed $|a_y| > 0.8\,g$) and 2--4~s GNSS blackout windows in red. On the development run (12 corner windows), the outage mask removes on average \resOutageSec~s of a 111.5~s run ($\approx 31\%$).}
 \label{fig:track}
 \end{figure}
 
@@ -160,12 +160,12 @@ reporting the components of $\vect{J}$ separately:
 Apex and sector errors are averaged in absolute value over the 12 corners and 4 sectors of a run. Evaluation starts at $t = 12$~s, after the filters have converged and before the first outage.
 
 \subsection{Diagrams}
-Fig.~\ref{fig:setup} summarizes the setup: one reference, one seeded degradation shared by all estimators, and evaluation in $(s,e)$.
+Fig.~\ref{fig:setup} summarizes the two-track pipeline: both datasets enter a shared estimator ladder across 2--4~s corner gaps, with two-tier scoring matched to each track's ground-truth availability.
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.62\linewidth]{figures/f1_problem.png}
-\caption{Problem setup. The RTK/INS reference is degraded by a seeded operator $\mathcal{D}_\theta$; every estimator receives the identical corrupted measurement set and is scored against the reference in the curvilinear frame $(s,e)$.}
+\includegraphics[width=0.95\linewidth]{figures/f1_problem.png}
+\caption{End-to-end two-track pipeline: real smartphone logs from Laguna Seca and seeded degradations of Thunderhill West RTK truth feed a shared four-rung estimator ladder (with the CAN-aided dynamic bicycle EKF on Thunderhill only) and two-tier scoring.}
 \label{fig:setup}
 \end{figure}
 
@@ -377,8 +377,8 @@ Table~\ref{tab:consistency} reports the average position normalized estimation e
 \subsection{Estimator architecture}
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.6\linewidth]{figures/f5_architecture.png}
-\caption{Estimator architecture. The \EA{} and \EB{} are causal filters; the \EC{} runs a backward RTS recursion over the stored forward pass of the \EB.}
+\includegraphics[width=0.92\linewidth]{figures/f5_architecture.png}
+\caption{Estimator and smoother architecture. Each forward filter produces a causal estimate $\hat{x}_{k|k}$ (which drifts during 2--4~s corner outages); the extended RTS backward pass uses post-gap fixes to anchor the entire corner.}
 \label{fig:arch}
 \end{figure}
 
