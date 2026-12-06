@@ -2,24 +2,29 @@
 
 The vehicle parameters and all filter tuning come from the development run
 (VehicleDynamicsDataset_Nov2023_2023-11.csv, the only run used by run_mc.py); every other
-run is held out.  Writes results_full/*.json.
+run is held out.  Writes results/thunderhill_full/*.json.
 
-    python3 run_full.py                 # all configs
-    python3 run_full.py nominal         # one config
+    python3 experiments/run_full.py                 # all configs
+    python3 experiments/run_full.py nominal         # one config
 """
 import glob, hashlib, json, os, sys, time
 import numpy as np
 from multiprocessing import Pool
-import data, degrade, filters, metrics
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, ".."))
+if REPO not in sys.path:
+    sys.path.insert(0, REPO)
+
+from src import ddl_data as data, benchmark_degrade as degrade, filters, metrics
+
 _DEFAULT_DATA_DIR = (
-    os.path.join(HERE, "..", "..", "data", "ddl_rtk")
-    if os.path.isdir(os.path.join(HERE, "..", "..", "data", "ddl_rtk"))
-    else os.path.join(HERE, "..", "..", "purl_dataset")
+    os.path.join(REPO, "data", "ddl_rtk")
+    if os.path.isdir(os.path.join(REPO, "data", "ddl_rtk"))
+    else os.path.join(REPO, "..", "purl_dataset")
 )
 DATA_DIR = os.environ.get("PURL_DIR", _DEFAULT_DATA_DIR)
-OUT = os.environ.get("RESULTS_FULL_DIR", os.path.join(HERE, "..", "results_full"))
+OUT = os.environ.get("RESULTS_FULL_DIR", os.path.join(REPO, "results", "thunderhill_full"))
 DEV_NAMES = ("VehicleDynamicsDataset_Nov2023_2023-11.csv", "2023-11.csv")
 
 CONFIGS = {

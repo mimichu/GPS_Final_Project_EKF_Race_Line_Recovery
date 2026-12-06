@@ -1,18 +1,22 @@
-"""Figures and tables for the full-dataset experiment (results_full/) and the Sonoma study
-(results_sonoma/).  Writes figs/fig_full_*.png, report/tab_full.tex, report/tab_sonoma.tex,
-report/numbers_full.tex, results_full/RESULTS_FULL_SUMMARY.md, results_sonoma/RESULTS_SONOMA_SUMMARY.md."""
-import json, os
+"""Figures and tables for the full-dataset experiment (results/thunderhill_full/) and the Sonoma study
+(results/sonoma/). Writes figs/fig_full_*.png, results/tables/tab_*.tex, results/tables/numbers_full.tex,
+results/thunderhill_full/RESULTS_FULL_SUMMARY.md, and results/sonoma/RESULTS_SONOMA_SUMMARY.md."""
+import json, os, sys
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RF = os.environ.get("RESULTS_FULL_DIR", os.path.join(HERE, "..", "results_full"))
-RS = os.environ.get("RESULTS_SONOMA_DIR", os.path.join(HERE, "..", "results_sonoma"))
-FIGS = os.environ.get("FIGS_DIR", os.path.join(HERE, "..", "figs"))
-REP = os.path.join(HERE, "..", "report")
-from plotstyle import PAL as COL, LAB, setup, shadow_bar, legend_patches
+REPO = os.path.abspath(os.path.join(HERE, ".."))
+if REPO not in sys.path:
+    sys.path.insert(0, REPO)
+
+RF = os.environ.get("RESULTS_FULL_DIR", os.path.join(REPO, "results", "thunderhill_full"))
+RS = os.environ.get("RESULTS_SONOMA_DIR", os.path.join(REPO, "results", "sonoma"))
+FIGS = os.environ.get("FIGS_DIR", os.path.join(REPO, "figs"))
+REP = os.environ.get("TEX_DIR", os.path.join(REPO, "results", "tables"))
+from src.plotstyle import PAL as COL, LAB, setup, shadow_bar, legend_patches
 setup()
 
 

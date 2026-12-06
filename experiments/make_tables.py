@@ -1,11 +1,11 @@
-"""Generate LaTeX tables / macros and the Markdown results summary from results/*.json,
-so every number in the report comes straight from the Monte Carlo output."""
+"""Generate LaTeX tables / macros and the Markdown results summary from results/thunderhill_dev/*.json."""
 import json, os
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RES = os.environ.get("RESULTS_DIR", os.path.join(HERE, "..", "results"))
-TEX = os.environ.get("TEX_DIR", os.path.join(HERE, "..", "report"))
+REPO = os.path.abspath(os.path.join(HERE, ".."))
+RES = os.environ.get("RESULTS_DIR", os.path.join(REPO, "results", "thunderhill_dev"))
+TEX = os.environ.get("TEX_DIR", os.path.join(REPO, "results", "tables"))
 os.makedirs(TEX, exist_ok=True)
 L = lambda n: json.load(open(f"{RES}/summary_{n}.json"))
 nom = L("nominal")

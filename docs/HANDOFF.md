@@ -48,14 +48,14 @@ Consumer-grade smartphone motorsport telemetry (1 Hz GNSS + MEMS IMU) suffers fr
 - **`src/data_loader.py`:**
   - Restored missing `load_gnsslogger_fixes(filepath, provider='GPS', track_origin=None)` (matching `laguna_seca_s*_unified.csv` to 6 decimal places) so `laguna_seca.ipynb` and `scripts/trim_gnsslogger.py` run cleanly.
 - **`.gitignore`:** Ignores raw binary RaceChrono folders (`data/session_*/`), raw 58-column DDL RTK downloads (`data/ddl_rtk/`, `data/VehicleDynamicsDataset_*.csv`), untrimmed `GnssLogger` logs (`data/gnss_log_*.txt`), `.DS_Store`, and WSL `*:Zone.Identifier` files while keeping exported/trimmed CSVs tracked.
-- **OSM Centerlines (`src/track_map.py`):** Telemetry-guided OSM stitcher extracted both `data/sonoma_reusable_osm_centerline.csv` (`4.08 km`, `99.3%` of Sonoma flying-lap fixes within 15 m, replacing the old `3.10 km` / `66%` layout in `racing_line/code/sonoma.py` and `report/main.tex`) and `data/laguna_seca_osm_centerline.csv` (`3.60 km`, `99.1%` of Laguna Seca Session 2 fixes within 15 m).
+- **OSM Centerlines (`src/track_map.py`):** Telemetry-guided OSM stitcher extracted both `data/sonoma_reusable_osm_centerline.csv` (`4.08 km`, `99.3%` of Sonoma flying-lap fixes within 15 m, replacing the old `3.10 km` / `66%` layout in `experiments/sonoma.py`) and `data/laguna_seca_osm_centerline.csv` (`3.60 km`, `99.1%` of Laguna Seca Session 2 fixes within 15 m).
 
 ### Estimation & Evaluation Pipeline
-- **`racing_line/code/filters.py`:** Updated `ekf_A` to read `dt = float(t[1] - t[0])` dynamically and accept optional per-fix `sig_pos` + configurable IMU noise (`sig_ax`, `sig_ay`, `sig_wz`, `q_ba`, `q_bg`) — 100% backwards-compatible with Thunderhill's 100 Hz defaults while enabling 20 Hz / 50 Hz smartphone evaluation.
-- **`racing_line/code/laguna_seca.py`:** Full evaluation pipeline across `G`, `K`, `K+RTS`, `A`, and `A+RTS` (tuned once on Session `1347` Lap 2 only, then frozen for all test laps & sessions). Generates:
-  - `racing_line/results_laguna/summary_laguna.json` and `RESULTS_LAGUNA_SUMMARY.md`
-  - 5 publication figures: `racing_line/figs/fig_laguna_{map,holdout_bars,holdout_corner,two_phone,lap_spread}.png`
-- **`laguna_seca.ipynb`:** Extended with cells loading all 4 Pixel 11 Pro RaceChrono GPS+IMU sessions, running `A+RTS` vs. `K+RTS`, and plotting the Session `1347` Corkscrew two-phone overlay.
+- **`src/filters.py`:** Updated `ekf_A` to read `dt = float(t[1] - t[0])` dynamically and accept optional per-fix `sig_pos` + configurable IMU noise (`sig_ax`, `sig_ay`, `sig_wz`, `q_ba`, `q_bg`) — 100% backwards-compatible with Thunderhill's 100 Hz defaults while enabling 20 Hz / 50 Hz smartphone evaluation.
+- **`experiments/laguna_seca.py`:** Full evaluation pipeline across `G`, `K`, `K+RTS`, `A`, and `A+RTS` (tuned once on Session `1347` Lap 2 only, then frozen for all test laps & sessions). Generates:
+  - `results/laguna_seca/summary_laguna.json` and `RESULTS_LAGUNA_SUMMARY.md`
+  - 5 publication figures: `figs/fig_laguna_{map,holdout_bars,holdout_corner,two_phone,lap_spread}.png`
+- **`notebooks/laguna_seca.ipynb`:** Extended with cells loading the Pixel 11 Pro RaceChrono GPS+IMU sessions, running `A+RTS` vs. `K+RTS`, and plotting the Session `1347` Corkscrew two-phone overlay.
 - **`README.md`:** Updated with the Datasets & Evaluation Roles table, hardware specs (Pixel 10 Pro / Pixel 11 Pro / OnePlus 5T), repo tree, and Laguna Seca results.
 
 ---
@@ -93,18 +93,15 @@ python3 scripts/convert_racechrono_sessions.py              # 20 Hz v3 + 20 Hz u
 python3 scripts/convert_racechrono_sessions.py --unified-hz 50  # optional 50 Hz native IMU rate
 
 # 2. Run full Laguna Seca EKF/RTS evaluation & generate figs/fig_laguna_*.png
-/usr/bin/python3 racing_line/code/laguna_seca.py
+python3 experiments/laguna_seca.py
 
-# 3. Run Thunderhill + Sonoma benchmark suite (requires PURL CSVs in data/ddl_rtk/)
-bash racing_line/code/run_all.sh
+# 3. Run full benchmark suite across all three tracks (requires PURL CSVs in data/ddl_rtk/)
+bash experiments/run_all.sh
 ```
 
 ---
 
-## 7. Recommended Next Steps
+## 7. Optional Follow-Up Directions
 
-1. **Integrate Laguna Seca into the ION LaTeX report (`racing_line/report/main.tex`):**
-   - Copy `racing_line/figs/fig_laguna_*.png` to `racing_line/report/figures/`, add a LaTeX table (`tab_laguna.tex`) from `racing_line/results_laguna/summary_laguna.json`, and add a subsection highlighting `A+RTS` vs. `K+RTS` on real smartphone IMU data, the Andretti Hairpin outage figure, and the Pixel 11 Pro vs. OnePlus 5T two-phone comparison.
-2. **Optional 50 Hz IMU ablation:** Re-export Laguna Seca unified CSVs at `--unified-hz 50` and compare `A` / `A+RTS` at 50 Hz vs. 20 Hz to test if higher IMU rate further improves forward dead-reckoning.
-3. **Frenet coaching metrics (`src/frenet.py`, `src/optimal_line.py`):** If needed for the final presentation/demo, compute per-corner apex offset $\Delta d(s)$ and sector time delta $\Delta t(s)$ across the 20+ Laguna Seca flying laps using `data/laguna_seca_osm_centerline.csv`.
-4. **Compile updated PDF:** Recompile `racing_line/report/main.pdf` on a machine with TeX Live (or Overleaf) once Laguna Seca results & figures are added to `main.tex`. *(Note: `.gitignore` hygiene—`.DS_Store`, `data/session_*/`, `data/gnss_log_*.txt`, `data/ddl_rtk/`—is already complete.)*
+1. **50 Hz IMU ablation:** Re-export Laguna Seca unified CSVs at `--unified-hz 50` and compare `A` / `A+RTS` at 50 Hz vs. 20 Hz to test if higher IMU rate further improves forward dead-reckoning.
+2. **Frenet coaching metrics:** Compute per-corner apex offset $\Delta d(s)$ and sector time delta $\Delta t(s)$ across the 20+ Laguna Seca flying laps using `data/laguna_seca_osm_centerline.csv`.

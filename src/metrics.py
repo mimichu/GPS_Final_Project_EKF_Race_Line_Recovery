@@ -1,7 +1,7 @@
 """Track-relative (curvilinear) evaluation: reference curve c(s), projection to (s, e),
 outage RMSE, apex offset / speed error and sector time error."""
 import numpy as np
-from data import DT, G
+from src.ddl_data import DT, G
 
 
 class RefCurve:
@@ -102,7 +102,7 @@ class Evaluator:
         self.t_sec_true = np.array([crossing(st, self.t, s) for s in self.sectors])
 
     def __call__(self, est, outages):
-        from degrade import in_intervals
+        from src.benchmark_degrade import in_intervals
         t = self.t
         st = self.ref.s_true
         s_hat, e_hat = self.ref.project(est["pE"], est["pN"], st)

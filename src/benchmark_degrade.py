@@ -1,6 +1,6 @@
 """Seeded degradation operator D_theta: RTK/INS truth -> consumer-grade measurements."""
 import numpy as np
-from data import G, DT
+from src.ddl_data import G, DT
 
 NOMINAL = dict(
     rate_hz=5.0,        # GNSS update rate

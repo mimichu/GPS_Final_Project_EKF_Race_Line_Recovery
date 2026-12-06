@@ -33,19 +33,19 @@ All raw logs from three tracks and four logging formats are cleaned, aligned, an
 | Track / Dataset | Hardware & Sensors | Sessions / Laps | Cleanup & Calibration Pipeline |
 | :--- | :--- | :--- | :--- |
 | **Thunderhill West** (Stanford DDL) | 200 Hz NovAtel RTK-GPS (~6 mm), IMU, CAN steering & wheel speed | 20 unique runs (2 duplicates removed; ~54.7 km, 42 min, 238 corners) | `scripts/prepare_ddl_data.py` pulls from SDR, converts DDL yaw (CCW from North) $\to$ ENU heading ($\psi = \text{yaw} + \pi/2$), and exports 5.6× smaller unified CSVs (`data/processed/thunderhill_*`). |
-| **Sonoma Raceway** | **Google Pixel 10 Pro** — RaceChrono v3 (1 Hz dual-band GPS resampled to 20 Hz, med 26 sats, no IMU) | 1 session (8 laps, 6 flying, `4.02 km`/lap) | `src/data_loader.py` strips RaceChrono headers and projects WGS84 $\to$ local ENU; `racing_line/code/sonoma.py` extracts exact whole-second native 1 Hz fixes (`1,189` epochs). |
+| **Sonoma Raceway** | **Google Pixel 10 Pro** — RaceChrono v3 (1 Hz dual-band GPS resampled to 20 Hz, med 26 sats, no IMU) | 1 session (8 laps, 6 flying, `4.02 km`/lap) | `src/data_loader.py` strips RaceChrono headers and projects WGS84 $\to$ local ENU; `experiments/sonoma.py` extracts exact whole-second native 1 Hz fixes (`1,189` epochs). |
 | **Laguna Seca — Phone 1** | **Google Pixel 11 Pro** — RaceChrono (1 Hz L1+L5 GNSS, med 52 sats, + ~50 Hz 3-axis Accel/Gyro/Mag) | 3 rigid sessions (`1000`, `1347`, `1501`; 22 timed laps) | `scripts/convert_racechrono_sessions.py` decodes raw binary `.rcz` channels, filters `INT32` sentinels, performs 3D gravity alignment + `SO(2)` Procrustes phone-to-vehicle rotation + closed-lap $2\pi$ gyro $z$-bias removal (`corr(ax)=0.91`, `corr(ay)=0.94`, `corr(yaw_rate)=0.93`). |
 | **Laguna Seca — Phone 2** | **OnePlus 5T** (SD835, L1-only) — Android `GnssLogger` (`Fix` + `Raw` + `Status` C/N0) + RaceChrono (`1634`) | 3 sessions (`11:17`, `13:46`, `16:33`; ~26 laps total) | `scripts/trim_gnsslogger.py` strips early paddock waits and post-session/Hwy 68 driving (`69.7 MB` $\to$ `17.3 MB` trimmed, `325 KB` unified CSVs), keeping all `Raw`/`Fix`/`Status` records in Laguna Seca's shared ENU origin. |
 
 ### Independent Map Grounding & Synthetic Degradation
 - **Telemetry-Guided OSM Track Stitcher (`src/track_map.py`):** Splits multi-way OSM `highway=raceway` networks at junction nodes, filters out Pit Road / Dragstrip, and greedily stitches the closed loop matching the driven telemetry—recovering both **Sonoma Full (`4.08 km`, `99.3%` of fixes within 15 m)** and **Laguna Seca (`3.60 km`, `99.1%` within 15 m)**.
-- **Sonoma-Calibrated Synthetic Degradation (`src/degradation.py` & `racing_line/code/degrade.py`):** Empirically measures cornering accuracy inflation ($\text{acc} = 4.36 + 1.00\,|a_y|/g$), straight-line lap-to-lap multipath spread ($\sigma_{\text{GM}} = 1.91\text{ m}$), and white jitter from Sonoma to ground Thunderhill's 1st-order Gauss-Markov + high-G corner outage degradation.
+- **Sonoma-Calibrated Synthetic Degradation (`src/degradation.py` & `src/benchmark_degrade.py`):** Empirically measures cornering accuracy inflation ($\text{acc} = 4.36 + 1.00\,|a_y|/g$), straight-line lap-to-lap multipath spread ($\sigma_{\text{GM}} = 1.91\text{ m}$), and white jitter from Sonoma to ground Thunderhill's 1st-order Gauss-Markov + high-G corner outage degradation.
 
 ---
 
 ## 3. Estimators & Data Analysis
 
-All estimators are implemented from scratch in NumPy (`racing_line/code/filters.py`) using Joseph-form covariance updates and Cholesky-solved extended RTS backward smoothing:
+All estimators are implemented from scratch in NumPy (`src/filters.py`) using Joseph-form covariance updates and Cholesky-solved extended RTS backward smoothing:
 
 | Estimator | State Vector / Model | Sensors Used | Where Evaluated |
 | :--- | :--- | :--- | :--- |
@@ -99,6 +99,33 @@ Because centimeter-level ground truth exists only on Thunderhill, we use a **tie
 
 ```text
 ekf-racing-line-recovery/
+├── src/                                            # Core library modules
+│   ├── filters.py                                  # EKF/RTS estimators (G, K, K+RTS, A, A+RTS, B, C)
+│   ├── metrics.py                                  # Curvilinear (s, e) projection & driving coaching metrics
+│   ├── ddl_data.py                                 # 100 Hz Thunderhill DDL loader & offline bicycle-model fit
+│   ├── benchmark_degrade.py                        # Seeded Monte Carlo GNSS/IMU degradation operator
+│   ├── data_loader.py                              # Unified loaders (RTK, RaceChrono v3, Android GnssLogger)
+│   ├── track_map.py                                # Telemetry-guided OSM track stitcher & boundary generator
+│   ├── degradation.py                              # Sonoma-calibrated synthetic degradation engine
+│   ├── plotstyle.py                                # Shared publication figure palette & styling
+│   └── visualization.py                            # Shared plotting & animated HTML5 track replays
+├── experiments/                                    # Runnable benchmarks, evaluations & figure/table generators
+│   ├── run_all.sh                                  # Full reproduction pipeline across all three tracks
+│   ├── run_mc.py                                   # Thunderhill dev-run Monte Carlo + 10 ablations
+│   ├── run_full.py                                 # Full 20-run Thunderhill held-out benchmark
+│   ├── sonoma.py                                   # Sonoma GPS-only hold-out & repeatability evaluation
+│   ├── laguna_seca.py                              # Laguna Seca GNSS+IMU & two-phone cross-validation
+│   ├── make_figs.py                                # Thunderhill dev figures
+│   ├── make_figs_full.py                           # Full Thunderhill + Sonoma figures & summaries
+│   └── make_tables.py                              # LaTeX tables, macros & Markdown summaries
+├── scripts/                                        # Data ingestion & preprocessing CLIs
+│   ├── prepare_ddl_data.py                         # Downloads Stanford SDR RTK CSVs & converts to unified CSVs
+│   ├── trim_gnsslogger.py                          # Trims Android GnssLogger logs to active on-track windows
+│   └── convert_racechrono_sessions.py              # Decodes raw RaceChrono binary sessions & calibrates 3D IMU
+├── notebooks/                                      # Interactive exploration & replay notebooks
+│   ├── thunderhill.ipynb                           # Thunderhill RTK & synthetic degradation notebook
+│   ├── sonoma.ipynb                                # Sonoma OSM layout & replay notebook
+│   └── laguna_seca.ipynb                           # Laguna Seca GnssLogger + RaceChrono A+RTS notebook
 ├── data/
 │   ├── processed/                                  # Compact unified-schema CSVs (Thunderhill, Sonoma, Laguna Seca)
 │   ├── laguna_seca_trimmed/                        # Trimmed OnePlus 5T GnssLogger logs (Fix + Raw + Status C/N0)
@@ -106,38 +133,34 @@ ekf-racing-line-recovery/
 │   ├── sonoma_reusable_osm_centerline.csv          # Stitched Sonoma Full 4.08 km centerline (TUMFTM schema)
 │   ├── laguna_seca_osm_centerline.csv              # Stitched Laguna Seca 3.60 km centerline (TUMFTM schema)
 │   └── ddl_rtk/                                    # Raw 58-column Stanford DDL downloads (gitignored)
-├── scripts/
-│   ├── prepare_ddl_data.py                         # Downloads Stanford SDR RTK CSVs & converts to unified CSVs
-│   ├── trim_gnsslogger.py                          # Trims Android GnssLogger logs to active on-track windows
-│   └── convert_racechrono_sessions.py              # Decodes raw RaceChrono binary sessions & calibrates 3D IMU
-├── src/
-│   ├── data_loader.py                              # Unified loaders (RTK, RaceChrono v3, Android GnssLogger)
-│   ├── track_map.py                                # Telemetry-guided OSM track stitcher & boundary generator
-│   ├── degradation.py                              # Sonoma-calibrated synthetic GNSS/IMU degradation engine
-│   └── visualization.py                            # Shared plotting & animated HTML5 track replays
-├── racing_line/                                    # Full EKF/RTS benchmark suite, results, figures & ION paper
-│   ├── code/                                       # filters.py, run_mc.py, run_full.py, sonoma.py, laguna_seca.py
-│   ├── results/, results_full/, results_sonoma/, results_laguna/
-│   ├── figs/                                       # Publication figures (fig_*, fig_sonoma_*, fig_laguna_*)
-│   └── report/                                     # ION-format LaTeX report (main.tex, main.pdf, tables)
-├── thunderhill.ipynb                               # Interactive Thunderhill RTK & synthetic degradation notebook
-├── sonoma.ipynb                                    # Interactive Sonoma OSM layout & replay notebook
-├── laguna_seca.ipynb                               # Interactive Laguna Seca GnssLogger + RaceChrono A+RTS notebook
-├── HANDOFF.md                                      # Detailed engineering handoff & caveats
+├── results/                                        # Experiment JSON outputs & Markdown summaries
+│   ├── thunderhill_dev/
+│   ├── thunderhill_full/
+│   ├── sonoma/
+│   └── laguna_seca/
+├── figs/                                           # Publication figures (fig_*, fig_sonoma_*, fig_laguna_*)
+├── docs/
+│   └── HANDOFF.md                                  # Detailed engineering notes & caveats
+├── pyproject.toml
+├── requirements.txt
 └── README.md
 ```
 
 ### Quick Start / Reproduce
 
 ```bash
+# 0. Install dependencies
+pip install -r requirements.txt
+
 # 1. Download Stanford DDL RTK dataset (only needed for full 20-run Thunderhill benchmark)
 python3 scripts/prepare_ddl_data.py --all
 
-# 2. Reproduce Thunderhill (20 runs) + Sonoma evaluation, figures & LaTeX tables (~30 min)
-bash racing_line/code/run_all.sh
+# 2. Reproduce all benchmarks (Thunderhill + Sonoma + Laguna Seca), figures & tables (~30 min)
+bash experiments/run_all.sh
 
-# 3. Reproduce Laguna Seca GNSS+IMU & two-phone evaluation -> racing_line/results_laguna/ & figs/fig_laguna_*.png
-python3 racing_line/code/laguna_seca.py
+# Or run individual track evaluations:
+python3 experiments/sonoma.py                       # -> results/sonoma/ & figs/fig_sonoma_*.png
+python3 experiments/laguna_seca.py                  # -> results/laguna_seca/ & figs/fig_laguna_*.png
 ```
 
 ---

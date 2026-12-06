@@ -1,19 +1,23 @@
-"""Monte Carlo driver: nominal experiment + ablations. Writes results/*.json."""
+"""Monte Carlo driver: nominal experiment + ablations. Writes results/thunderhill_dev/*.json."""
 import json, os, sys, time
 import numpy as np
 from multiprocessing import Pool
-import data, degrade, filters, metrics
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# default: AA272/project/purl_dataset/ next to AA272/project/racing_line/code/
+REPO = os.path.abspath(os.path.join(HERE, ".."))
+if REPO not in sys.path:
+    sys.path.insert(0, REPO)
+
+from src import ddl_data as data, benchmark_degrade as degrade, filters, metrics
+
 _CANDIDATES = [
-    os.path.join(HERE, "..", "..", "data", "ddl_rtk", "2023-11.csv"),
-    os.path.join(HERE, "..", "..", "data", "VehicleDynamicsDataset_Nov2023_2023-11.csv"),
-    *[os.path.join(HERE, "..", "..", "purl_dataset", d, "VehicleDynamicsDataset_Nov2023_2023-11.csv")
+    os.path.join(REPO, "data", "ddl_rtk", "2023-11.csv"),
+    os.path.join(REPO, "data", "VehicleDynamicsDataset_Nov2023_2023-11.csv"),
+    *[os.path.join(REPO, "..", "purl_dataset", d, "VehicleDynamicsDataset_Nov2023_2023-11.csv")
       for d in ("purl_Nov2023", "")],
 ]
 CSV = os.environ.get("THUNDERHILL_CSV", next((c for c in _CANDIDATES if os.path.exists(c)), _CANDIDATES[0]))
-OUT = os.environ.get("RESULTS_DIR", os.path.join(HERE, "..", "results"))
+OUT = os.environ.get("RESULTS_DIR", os.path.join(REPO, "results", "thunderhill_dev"))
 T, S, raw = data.load(CSV)
 VEH = data.identify_vehicle(T, S)
 WINS, AYS = degrade.corner_windows(raw)

@@ -12,23 +12,29 @@ Because there is no truth, the evaluation is:
   (c) physical plausibility: lateral acceleration implied by each path;
   (d) lap-to-lap repeatability of the line over the flying laps.
 
-    python3 sonoma.py        # writes results_sonoma/ and figs/fig_sonoma_*.png
+    python3 experiments/sonoma.py   # writes results/sonoma/ and figs/fig_sonoma_*.png
 """
-import glob, json, os
+import glob, json, os, sys
 import numpy as np
 import pandas as pd
-import filters
-from degrade import in_intervals
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, ".."))
+if REPO not in sys.path:
+    sys.path.insert(0, REPO)
+
+from src import filters
+from src.benchmark_degrade import in_intervals
+from src.plotstyle import PAL, LAB
+
 _DEFAULT_SONOMA_DIR = (
-    os.path.join(HERE, "..", "..", "data")
-    if glob.glob(os.path.join(HERE, "..", "..", "data", "session_*.csv"))
-    else os.path.join(HERE, "..", "..", "custom_sonoma_race_data")
+    os.path.join(REPO, "data")
+    if glob.glob(os.path.join(REPO, "data", "session_*sonoma*.csv"))
+    else os.path.join(REPO, "..", "custom_sonoma_race_data")
 )
 DATA_DIR = os.environ.get("SONOMA_DIR", _DEFAULT_SONOMA_DIR)
-OUT = os.environ.get("RESULTS_SONOMA_DIR", os.path.join(HERE, "..", "results_sonoma"))
-FIGS = os.environ.get("FIGS_DIR", os.path.join(HERE, "..", "figs"))
+OUT = os.environ.get("RESULTS_SONOMA_DIR", os.path.join(REPO, "results", "sonoma"))
+FIGS = os.environ.get("FIGS_DIR", os.path.join(REPO, "figs"))
 G = 9.81
 DT = 0.05                    # output grid: 20 Hz
 R_EARTH = 6378137.0
@@ -38,13 +44,16 @@ N_SEEDS = 30
 SIG_SPD, SIG_CRS = 0.3, np.deg2rad(2.0)          # assumed receiver speed / course noise
 SCALES = (0.05, 0.1, 0.2, 0.4, 0.71)   # candidates for sigma_pos = scale * reported accuracy
 LAGS = (None, 0.0, 0.2, 0.4, 0.6)      # candidate speed/course latency [s]; None = position only
-from plotstyle import PAL, LAB
-COL = {k: PAL[k] for k in ("G", "K", "K+RTS")}   # shared palette (plotstyle.py)
+COL = {k: PAL[k] for k in ("G", "K", "K+RTS")}   # shared palette (src/plotstyle.py)
 
 
 def load_session(path=None):
     """Return the native 1 Hz fixes of a RaceChrono v3 CSV in a local ENU frame."""
-    path = path or sorted(glob.glob(os.path.join(DATA_DIR, "session_*.csv")))[0]
+    if path is None:
+        candidates = sorted(glob.glob(os.path.join(DATA_DIR, "session_*sonoma*.csv")))
+        if not candidates:
+            candidates = sorted(glob.glob(os.path.join(DATA_DIR, "session_*.csv")))
+        path = candidates[0]
     with open(path) as fh:
         hi = next(i for i, l in enumerate(fh) if l.startswith("timestamp,"))
     df = pd.read_csv(path, skiprows=hi).iloc[2:].apply(pd.to_numeric, errors="coerce").reset_index(drop=True)
@@ -218,7 +227,7 @@ def main():
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.patches import Rectangle
-    from plotstyle import setup, shadow_bar
+    from src.plotstyle import setup, shadow_bar
     setup()
     os.makedirs(OUT, exist_ok=True); os.makedirs(FIGS, exist_ok=True)
     F, rc, info = load_session()

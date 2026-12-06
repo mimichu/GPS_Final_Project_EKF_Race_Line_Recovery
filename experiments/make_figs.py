@@ -1,19 +1,24 @@
-"""Result figures for the report and slides (white background, large fonts)."""
-import json, os
+"""Result figures for the Thunderhill development run (white background, large fonts)."""
+import json, os, sys
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from multiprocessing import Pool
-import run_mc as R
-import degrade, filters
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.environ.get("FIG_DIR", os.path.join(HERE, "..", "figs"))
-RES = os.environ.get("RESULTS_DIR", os.path.join(HERE, "..", "results"))
+REPO = os.path.abspath(os.path.join(HERE, ".."))
+if REPO not in sys.path:
+    sys.path.insert(0, REPO)
+
+from experiments import run_mc as R
+from src import benchmark_degrade as degrade, filters
+from src.plotstyle import PAL, LAB as _LAB, setup, shadow_bar
+
+OUT = os.environ.get("FIG_DIR", os.path.join(REPO, "figs"))
+RES = os.environ.get("RESULTS_DIR", os.path.join(REPO, "results", "thunderhill_dev"))
 os.makedirs(OUT, exist_ok=True)
-from plotstyle import PAL, LAB as _LAB, setup, shadow_bar
-COL = dict(PAL, T="#1a1a1a")   # shared palette (plotstyle.py); truth in black
+COL = dict(PAL, T="#1a1a1a")   # shared palette (src/plotstyle.py); truth in black
 LAB = dict(_LAB, G="GNSS fixes / interp.")
 LS = dict(A="-", B="--", C="-")
 plt.rcParams.update({"font.size": 14, "axes.titlesize": 15, "axes.labelsize": 14,

@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ekf-racing-line-recovery"
+version = "0.1.0"
+description = "Track-agnostic EKF + RTS smoother pipeline for racing line recovery from degraded consumer GNSS and IMU telemetry."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "pandas>=1.5",
+    "matplotlib>=3.7",
+]
+
+[project.optional-dependencies]
+data = [
+    "requests>=2.28",
+    "gnss_lib_py>=1.0",
+]
+notebooks = [
+    "jupyter>=1.0",
+    "ipython>=8.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["src*", "experiments*"]

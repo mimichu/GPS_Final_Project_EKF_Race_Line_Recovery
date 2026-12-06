@@ -13,7 +13,7 @@ Session 1347 also overlaps with an independent second smartphone (OnePlus 5T) ru
 Android GnssLogger, enabling ground-truth-free cross-receiver validation.
 
 Usage:
-    python3 racing_line/code/laguna_seca.py
+    python3 experiments/laguna_seca.py
 """
 
 import json
@@ -24,22 +24,20 @@ import numpy as np
 import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
-if HERE not in sys.path:
-    sys.path.insert(0, HERE)
+REPO = os.path.abspath(os.path.join(HERE, ".."))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-import filters
-from degrade import in_intervals
-from plotstyle import LAB, PAL, setup, shadow_bar
-from sonoma import LapRef, corner_windows, implied_lat_acc, make_windows, score
+from src import filters
+from src.benchmark_degrade import in_intervals
+from src.plotstyle import LAB, PAL, setup, shadow_bar
+from experiments.sonoma import LapRef, corner_windows, implied_lat_acc, make_windows, score
 
 DATA_DIR = os.path.join(REPO, "data")
 PROC_DIR = os.path.join(DATA_DIR, "processed")
 TRIM_DIR = os.path.join(DATA_DIR, "laguna_seca_trimmed")
-OUT = os.environ.get("RESULTS_LAGUNA_DIR", os.path.join(HERE, "..", "results_laguna"))
-FIGS = os.environ.get("FIGS_DIR", os.path.join(HERE, "..", "figs"))
+OUT = os.environ.get("RESULTS_LAGUNA_DIR", os.path.join(REPO, "results", "laguna_seca"))
+FIGS = os.environ.get("FIGS_DIR", os.path.join(REPO, "figs"))
 
 G = 9.80665
 DT = 0.05  # 20 Hz unified CSV grid
